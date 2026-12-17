@@ -1,0 +1,17 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../data/site';
+---
+
+<BaseLayout title={`使用条款 - ${SITE.name}`} description="机场神器 jichangshenqi.wiki 网站使用条款与数据引用说明。" canonicalPath="/terms/">
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>使用条款</span></nav>
+  <article class="panel panel-body" style="max-width:860px;line-height:1.8;">
+    <h1 style="margin:0 0 12px;font-size:28px;">使用条款</h1>
+    <p>访问与使用机场神器（jichangshenqi.wiki）即表示您同意以下条款：</p>
+    <ul>
+      <li>本站整理的套餐价格、流量额度、优惠码与技术说明仅供参考，实际购买前请以服务商结算页面及用户协议为准。</li>
+      <li>本站提供的 12 款计算器与稳定性记录工具按既定数学公式运行，不构成对任何网络服务可用率或速度的担保。</li>
+      <li>请遵守您所在地区的适用法律法规，合理合规使用网络工具。</li>
+    </ul>
+  </article>
+</BaseLayout>

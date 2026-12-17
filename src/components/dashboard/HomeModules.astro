@@ -1,0 +1,618 @@
+---
+import { BRANDS } from '../../data/brands';
+import { TOOLS } from '../../data/tools';
+import { CLIENTS } from '../../data/clients';
+import { UPDATE_LOGS } from '../../data/updates';
+
+const kuaili = BRANDS.find((b) => b.id === 'kuaili')!;
+const topSix = BRANDS.slice(0, 6);
+
+const scenarios = [
+  { title: '低预算入门', desc: '15–20元月付或百元以内年付，适合日常浏览与轻度AI查询。', href: '/budget/#under-20' },
+  { title: '高流量需求', desc: '200GB–1TB月度配额，适合高清影音与高频云盘同步。', href: '/plans/#high-quota' },
+  { title: '多设备在线', desc: '明确不限同时在线设备数，兼顾电脑、手机、平板协同使用。', href: '/brands/kuaili/' },
+  { title: '年付省心方案', desc: '120元/年与89元/年等年付轻享方案，降低月均支出。', href: '/budget/#annual' },
+  { title: '一次性流量包', desc: '99元100G、147元247G、399元600G等不按月重置方案。', href: '/plans/#onetime' },
+  { title: '备用与应急', desc: '配合主备切换与七天延迟记录，避免单一节点波动影响工作。', href: '/guides/backup-vs-primary-airport-budget/' },
+];
+
+const wikiTopics = [
+  { title: '机场基本原理', href: '/wiki/what-is-airport-proxy-service/' },
+  { title: 'IEPL 与 IPLC 专线', href: '/wiki/difference-between-iepl-and-iplc/' },
+  { title: '节点地区与线路', href: '/wiki/what-is-network-node-and-routing/' },
+  { title: '流量倍率计算', href: '/wiki/what-is-traffic-multiplier/' },
+  { title: '延迟、丢包与抖动', href: '/wiki/what-is-network-latency-ms/' },
+];
+
+const faqItems = [
+  {
+    q: '快狸现在的入门月付价格是多少？',
+    a: '原 15 元月狸套餐已下架。当前快狸月付入门为小狸基础版 22 元/月（150GB，每GB约 ¥0.147）；在确认适用优惠码 kl888 8折的条件下参考价为 ¥17.60/月。',
+  },
+  {
+    q: '排行榜里的每GB成本是怎么计算的？',
+    a: '月付按「月付金额 ÷ 月流量」计算；每30天刷新的年付按「年付金额 ÷ (月流量 × 12)」估算；一次性流量包按「总价 ÷ 总流量」计算。未公布流量的套餐不参与单位成本计算。',
+  },
+  {
+    q: '我的收藏、对比列表和网络记录会上传到服务器吗？',
+    a: '不会。机场神器所有收藏、对比选择、计算记录与网络稳定性延迟日志均保存在您当前浏览器的 LocalStorage 中，无需注册或登录。',
+  },
+];
+---
+
+<div class="home-modules">
+  <!-- 模块01 快狸重点推荐 -->
+  <section class="panel kuaili-spotlight" aria-labelledby="kuailiSpotlightTitle">
+    <div class="spotlight-left">
+      <div class="spotlight-eyebrow">
+        <img src={kuaili.iconPath} alt="快狸图标" width="36" height="36" style="border-radius:9px;" />
+        <span class="badge badge-dark" style="background:rgba(95,229,202,0.18);">TOP 01 重点专题</span>
+      </div>
+      <h2 id="kuailiSpotlightTitle" class="spotlight-h2">快狸机场套餐怎么选？</h2>
+      <p class="spotlight-desc">
+        小狸基础版每月22元提供150GB流量。除了日常使用的月付套餐，还可以比较年付方案与一次性流量储备。
+      </p>
+      <div class="spotlight-actions">
+        <button type="button" class="btn btn-primary" id="copyKuailiCouponBtn">一键复制优惠码 kl888</button>
+        <a href="/brands/kuaili/" class="btn btn-secondary">查看全部套餐</a>
+        <a href="/reviews/kuaili-review/" class="btn btn-outline spotlight-ghost">查看完整评测</a>
+        <button type="button" class="btn btn-outline spotlight-ghost" id="addKuailiCompareBtn">加入对比</button>
+        <a href={kuaili.registerUrl} target="_blank" rel="sponsored noopener noreferrer" class="btn btn-outline spotlight-ghost">前往快狸官网</a>
+      </div>
+    </div>
+    <div class="spotlight-plans">
+      <div class="spotlight-plan-card">
+        <div class="sp-label">月付入门 · 小狸</div>
+        <div class="sp-price num-tabular">¥22<span>/月</span></div>
+        <div class="sp-meta">150 GB · 原价每GB约 ¥0.147 · 8折参考 ¥17.60/月</div>
+      </div>
+      <div class="spotlight-plan-card">
+        <div class="sp-label">年付轻享 · 森狸</div>
+        <div class="sp-price num-tabular">¥120<span>/年</span></div>
+        <div class="sp-meta">每30天 66 GB · 折合 ¥10/月 · 8折参考 ¥96/年（约 ¥8/月）</div>
+      </div>
+      <div class="spotlight-plan-card">
+        <div class="sp-label">一次性 · 狸王100G</div>
+        <div class="sp-price num-tabular">¥99<span>/次</span></div>
+        <div class="sp-meta">100 GB 总流量 · 不按月自动重置 · IPLC 专线</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 模块02 按条件选择机场 -->
+  <section class="home-section">
+    <div class="section-head">
+      <h2>按条件选择机场</h2>
+      <a href="/recommend/">查看全部选购指南 →</a>
+    </div>
+    <div class="grid-3">
+      {scenarios.map((s) => (
+        <a href={s.href} class="panel card-link">
+          <h3>{s.title}</h3>
+          <p>{s.desc}</p>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <!-- 模块03 套餐费用研究 -->
+  <section class="home-section">
+    <div class="section-head">
+      <h2>套餐费用研究</h2>
+      <a href="/plans/">进入套餐价格库 →</a>
+    </div>
+    <div class="grid-3">
+      <div class="panel info-box">
+        <span class="badge">月付模式</span>
+        <h3>灵活试错 · 15–30元主流</h3>
+        <p>适合不确定长期需求或需要随时更换服务商的用户，主流入门在 17–25 元/月（100–200GB）。</p>
+        <a href="/guides/monthly-within-20-yuan-comparison/">20元以内月付比较 →</a>
+      </div>
+      <div class="panel info-box">
+        <span class="badge">年付模式</span>
+        <h3>折算单价更低 · 89–120元</h3>
+        <p>如光年梯 89元/年（50GB/月）、暮光加速 109元/年（70GB/月）与快狸森狸 120元/年（66GB/月）。</p>
+        <a href="/guides/annual-100-yuan-airport-suitability/">100元年付适用人群 →</a>
+      </div>
+      <div class="panel info-box">
+        <span class="badge badge-amber">一次性流量包</span>
+        <h3>按量消耗 · 99–399元</h3>
+        <p>无月租到期压力，适合低频备用或出差应急，单位成本通常在 ¥0.58–¥1.00/GB 之间。</p>
+        <a href="/guides/onetime-vs-monthly-breakeven/">一次性与月付分界点 →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 模块04 全部品牌数据库 & 模块05 六大品牌深度评测 -->
+  <section class="home-section split-2">
+    <div class="panel panel-body">
+      <div class="section-head-compact">
+        <h2>全部品牌数据库</h2>
+        <a href="/brands/">共 {BRANDS.length} 家品牌 →</a>
+      </div>
+      <p class="muted-p">
+        统一收录 30 家品牌的基础资料、现售套餐、优惠码、邀请参数、协议支持与购买注意事项，所有页面共享同一份数据计算口径。
+      </p>
+      <div class="quick-pill-row">
+        <a href="/brands/" class="btn btn-secondary btn-sm">浏览全部30家</a>
+        <a href="/coupons/" class="btn btn-outline btn-sm">优惠码汇总</a>
+        <a href="/ranking/" class="btn btn-outline btn-sm">完整排行榜</a>
+      </div>
+    </div>
+
+    <div class="panel panel-body">
+      <div class="section-head-compact">
+        <h2>六大品牌深度评测</h2>
+        <a href="/reviews/">全部评测 →</a>
+      </div>
+      <ul class="compact-review-list">
+        {topSix.map((b) => (
+          <li>
+            <a href={`/reviews/${b.reviewSlug}/`} class="compact-review-link">
+              <img src={b.iconPath} alt="" width="24" height="24" style="border-radius:6px;" />
+              <span class="cr-name">{b.name}深度解析</span>
+              <span class="cr-meta">{b.lineType !== '未公布' ? b.lineType : '套餐与成本分析'}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <!-- 模块06 客户端选择 -->
+  <section class="home-section">
+    <div class="section-head">
+      <h2>客户端选择</h2>
+      <a href="/clients/">全部平台指南 →</a>
+    </div>
+    <div class="grid-5">
+      {CLIENTS.map((c) => (
+        <a href={`/guides/${c.guideSlug}/`} class="panel client-card">
+          <div class="client-platform">{c.platform}</div>
+          <div class="client-cores">{c.coreSupport.slice(0, 2).join(' / ')}</div>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <!-- 模块07 十二大实用工具 -->
+  <section class="home-section">
+    <div class="section-head">
+      <h2>十二大实用工具</h2>
+      <a href="/tools/">打开工具中心 →</a>
+    </div>
+    <div class="grid-4">
+      {TOOLS.map((t) => (
+        <a href={`/tools/${t.slug}/`} class="panel tool-mini-card">
+          <div class="tool-mini-top">
+            <span class="badge">{t.category}</span>
+            <span class="num-tabular tool-num">#{String(t.order).padStart(2, '0')}</span>
+          </div>
+          <h3>{t.title}</h3>
+          <p>{t.description}</p>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <!-- 模块08–11 百科 / 排障 / AI影音 / 预算 -->
+  <section class="home-section grid-4">
+    <div class="panel panel-body">
+      <h3 class="col-h3">机场百科</h3>
+      <ul class="link-stack">
+        {wikiTopics.map((w) => (
+          <li><a href={w.href}>{w.title}</a></li>
+        ))}
+      </ul>
+    </div>
+    <div class="panel panel-body">
+      <h3 class="col-h3">问题排查</h3>
+      <ul class="link-stack">
+        <li><a href="/guides/subscription-update-failed-causes/">订阅更新失败常见原因</a></li>
+        <li><a href="/guides/no-internet-after-closing-client/">关闭客户端后无法上网</a></li>
+        <li><a href="/guides/low-latency-but-slow-loading/">延迟低但网页加载慢</a></li>
+        <li><a href="/guides/evening-peak-congestion-logging/">晚高峰拥堵记录与判断</a></li>
+        <li><a href="/troubleshooting/">全部排查指南 →</a></li>
+      </ul>
+    </div>
+    <div class="panel panel-body">
+      <h3 class="col-h3">AI 与影音</h3>
+      <ul class="link-stack">
+        <li><a href="/guides/chatgpt-gemini-network-requirements/">ChatGPT 与 Gemini 网络要求</a></li>
+        <li><a href="/guides/claude-ai-office-network-conditions/">Claude 在线办公条件</a></li>
+        <li><a href="/guides/1080p-video-hourly-traffic-usage/">1080P 视频每小时流量</a></li>
+        <li><a href="/guides/4k-streaming-bandwidth-requirements/">4K 影音所需带宽估算</a></li>
+        <li><a href="/ai-streaming/">AI与影音专题 →</a></li>
+      </ul>
+    </div>
+    <div class="panel panel-body">
+      <h3 class="col-h3">预算专题</h3>
+      <ul class="link-stack">
+        <li><a href="/guides/monthly-within-20-yuan-comparison/">每月20元以内套餐比较</a></li>
+        <li><a href="/guides/monthly-30-yuan-budget-traffic/">每月30元预算流量配置</a></li>
+        <li><a href="/guides/annual-100-yuan-airport-suitability/">100元年付机场适用场景</a></li>
+        <li><a href="/guides/reduce-long-term-cost-unused-traffic/">流量用不完如何降本</a></li>
+        <li><a href="/budget/">预算选择工具 →</a></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 模块12–14 更新 / 精选 / FAQ -->
+  <section class="home-section split-2">
+    <div class="panel panel-body">
+      <div class="section-head-compact">
+        <h2>品牌资料更新与编辑精选</h2>
+        <a href="/updates/">更新记录 →</a>
+      </div>
+      <ul class="link-stack" style="margin-bottom:14px;">
+        {UPDATE_LOGS.map((u) => (
+          <li>
+            <span class="num-tabular" style="font-size:12px;color:var(--text-muted);margin-right:6px;">{u.date}</span>
+            <a href={u.relatedHref ?? '/updates/'}>{u.title}</a>
+          </li>
+        ))}
+      </ul>
+      <div class="quick-pill-row">
+        <a href="/guides/2026-2027-airport-recommendation-guide/" class="btn btn-secondary btn-sm">2026–2027推荐指南</a>
+        <a href="/guides/how-to-read-airport-ranking/" class="btn btn-outline btn-sm">排行榜阅读方法</a>
+      </div>
+    </div>
+
+    <div class="panel panel-body">
+      <div class="section-head-compact">
+        <h2>常见问题中心</h2>
+        <a href="/methodology/">评测方法 →</a>
+      </div>
+      <div class="faq-list">
+        {faqItems.map((f) => (
+          <details class="faq-item">
+            <summary>{f.q}</summary>
+            <p>{f.a}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+</div>
+
+<style>
+  .home-modules {
+    margin-top: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .kuaili-spotlight {
+    background: var(--nav-bg);
+    color: var(--text-on-dark);
+    border-color: rgba(95, 229, 202, 0.2);
+    padding: 24px;
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 24px;
+    align-items: center;
+  }
+
+  .spotlight-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .spotlight-h2 {
+    margin: 0 0 8px;
+    font-size: 24px;
+    color: #FFFFFF;
+  }
+
+  .spotlight-desc {
+    margin: 0 0 16px;
+    font-size: 14.5px;
+    color: var(--text-on-dark-muted);
+    line-height: 1.65;
+  }
+
+  .spotlight-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .spotlight-ghost {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.2);
+    color: #FFFFFF;
+  }
+
+  .spotlight-ghost:hover {
+    background: rgba(95, 229, 202, 0.16);
+    color: var(--mint-highlight);
+    border-color: var(--mint-highlight);
+  }
+
+  .spotlight-plans {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  .spotlight-plan-card {
+    background: var(--nav-bg-deep);
+    border: 1px solid rgba(95, 229, 202, 0.22);
+    border-radius: 12px;
+    padding: 14px;
+  }
+
+  .sp-label {
+    font-size: 12px;
+    color: var(--mint-highlight);
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  .sp-price {
+    font-size: 24px;
+    font-weight: 800;
+    color: #FFFFFF;
+    margin-bottom: 6px;
+  }
+
+  .sp-price span {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-on-dark-muted);
+  }
+
+  .sp-meta {
+    font-size: 12px;
+    color: var(--text-on-dark-muted);
+    line-height: 1.5;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    gap: 12px;
+  }
+
+  .section-head h2,
+  .section-head-compact h2 {
+    margin: 0;
+    font-size: 21px;
+    color: var(--text-primary);
+  }
+
+  .section-head-compact {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .grid-5 {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .split-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+
+  .card-link,
+  .info-box,
+  .tool-mini-card {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--text-body);
+  }
+
+  .card-link:hover,
+  .tool-mini-card:hover,
+  .client-card:hover {
+    border-color: var(--brand-primary);
+  }
+
+  .card-link h3,
+  .info-box h3,
+  .tool-mini-card h3 {
+    margin: 0;
+    font-size: 16px;
+    color: var(--text-primary);
+  }
+
+  .card-link p,
+  .info-box p,
+  .tool-mini-card p {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--text-muted);
+    line-height: 1.55;
+  }
+
+  .tool-mini-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .tool-num {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 700;
+  }
+
+  .muted-p {
+    margin: 0 0 14px;
+    font-size: 14px;
+    color: var(--text-muted);
+  }
+
+  .quick-pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .compact-review-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .compact-review-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    background: var(--bg-page);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+
+  .compact-review-link:hover {
+    border-color: var(--brand-primary);
+    background: var(--bg-mint-soft);
+  }
+
+  .cr-meta {
+    margin-left: auto;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  .client-card {
+    padding: 16px;
+    text-align: center;
+    color: var(--text-primary);
+  }
+
+  .client-platform {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .client-cores {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .col-h3 {
+    margin: 0 0 10px;
+    font-size: 16px;
+    color: var(--text-primary);
+  }
+
+  .link-stack {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13.5px;
+  }
+
+  .faq-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .faq-item {
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 10px 14px;
+    background: var(--bg-page);
+  }
+
+  .faq-item summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--text-primary);
+  }
+
+  .faq-item p {
+    margin: 8px 0 0;
+    font-size: 13.5px;
+    color: var(--text-body);
+  }
+
+  @media (max-width: 1100px) {
+    .kuaili-spotlight {
+      grid-template-columns: 1fr;
+    }
+    .grid-4 {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .grid-5 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  @media (max-width: 768px) {
+    .spotlight-plans,
+    .grid-3,
+    .grid-4,
+    .grid-5,
+    .split-2,
+    .compact-review-list {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<script>
+  import { getSavedCompareIds, toggleCompareId } from '../../utils/comparison';
+
+  document.getElementById('copyKuailiCouponBtn')?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText('kl888');
+      alert('已复制优惠码 kl888');
+    } catch {
+      prompt('复制优惠码：', 'kl888');
+    }
+  });
+
+  const addCmpBtn = document.getElementById('addKuailiCompareBtn');
+  const syncCmp = () => {
+    if (!addCmpBtn) return;
+    addCmpBtn.textContent = getSavedCompareIds().includes('kuaili') ? '已加入对比 ✓' : '加入对比';
+  };
+  syncCmp();
+  addCmpBtn?.addEventListener('click', () => {
+    const res = toggleCompareId('kuaili');
+    if (res.limitReached) alert('最多可同时对比 4 家品牌。');
+    syncCmp();
+  });
+  window.addEventListener('jcsq:compare-changed', syncCmp);
+</script>

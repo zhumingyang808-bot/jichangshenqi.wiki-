@@ -1,0 +1,54 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../data/site';
+---
+
+<BaseLayout
+  title={`最近浏览 - ${SITE.name}`}
+  description="查看当前浏览器中最近浏览过的品牌档案、文章与工具记录。"
+  canonicalPath="/history/"
+  noindex={true}
+>
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>最近浏览</span></nav>
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+    <div>
+      <h1 style="margin:0;font-size:28px;color:var(--text-primary);">最近浏览</h1>
+      <p style="margin:6px 0 0;color:var(--text-muted);font-size:14px;">浏览记录仅存储在本地浏览器中，可随时一键清空。</p>
+    </div>
+    <button type="button" id="clearHistoryBtn" class="btn btn-outline btn-sm">清空浏览记录</button>
+  </div>
+
+  <div class="panel panel-body" id="historyListWrap"></div>
+</BaseLayout>
+
+<script>
+  import { getHistory, clearHistory } from '../../utils/history';
+
+  function render() {
+    const items = getHistory();
+    const wrap = document.getElementById('historyListWrap');
+    if (!wrap) return;
+    if (!items.length) {
+      wrap.innerHTML = '<p style="margin:0;color:var(--text-muted);font-size:14px;">暂无最近浏览记录。</p>';
+      return;
+    }
+    const typeLabel: Record<string, string> = { brand: '品牌', article: '文章', tool: '工具' };
+    wrap.innerHTML = `<ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px;">
+      ${items
+        .map(
+          (i) => `<li style="display:flex;align-items:center;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--border-subtle);">
+            <div><span class="badge" style="margin-right:8px;">${typeLabel[i.type] ?? i.type}</span><a href="${i.href}" style="font-weight:600;">${i.title}</a></div>
+            <span class="num-tabular" style="font-size:12px;color:var(--text-muted);">${i.visitedAt}</span>
+          </li>`
+        )
+        .join('')}
+    </ul>`;
+  }
+
+  document.getElementById('clearHistoryBtn')?.addEventListener('click', () => {
+    clearHistory();
+    render();
+  });
+
+  render();
+</script>

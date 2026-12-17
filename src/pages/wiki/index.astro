@@ -1,0 +1,27 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+import { SITE } from '../../data/site';
+
+const wikiEntries = await getCollection('articles', (e) => e.data.routeType === 'wiki');
+---
+
+<BaseLayout
+  title={`网络百科词条目录 - ${SITE.name}`}
+  description="系统解释机场原理、节点线路、IEPL/IPLC专线、住宅IP、网络延迟、丢包率与流量倍率。"
+  canonicalPath="/wiki/"
+>
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>网络百科</span></nav>
+  <h1 style="margin:0 0 8px;font-size:28px;color:var(--text-primary);">网络百科</h1>
+  <p style="margin:0 0 20px;color:var(--text-muted);font-size:14.5px;">共收录 {wikiEntries.length} 个独立词条，厘清代理网络术语与计费概念。</p>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;">
+    {wikiEntries.map((w) => (
+      <article class="panel panel-body" style="display:flex;flex-direction:column;gap:8px;">
+        <span class="badge" style="align-self:flex-start;">网络百科</span>
+        <h2 style="margin:0;font-size:17.5px;"><a href={`/wiki/${w.slug}/`} style="color:var(--text-primary);">{w.data.title}</a></h2>
+        <p style="margin:0;font-size:13.5px;color:var(--text-body);line-height:1.6;flex:1;">{w.data.summary}</p>
+      </article>
+    ))}
+  </div>
+</BaseLayout>

@@ -1,0 +1,46 @@
+:root {
+  /* Brand & Navigation Colors */
+  --nav-bg: #073D39;
+  --nav-bg-deep: #062F2D;
+  --nav-active: #007569;
+  --brand-primary: #00736B;
+  --brand-hover: #005E57;
+  --mint-highlight: #5FE5CA;
+
+  /* Surface & Border Colors */
+  --bg-page: #F3F8F7;
+  --bg-mint-soft: #E7F8F3;
+  --bg-surface: #FFFFFF;
+  --border-subtle: #DCE9E6;
+  --border-strong: #C2D9D4;
+
+  /* Text Colors */
+  --text-primary: #132D2A;
+  --text-body: #304744;
+  --text-muted: #4D625F;
+  --text-on-dark: #EAF6F4;
+  --text-on-dark-muted: #9DC8C2;
+
+  /* Price & Notice Accents */
+  --price-amber: #C7750B;
+  --notice-bg: #FFF6E5;
+  --notice-border: #F2D7A4;
+
+  /* Layout Dimensions */
+  --sidebar-width: 248px;
+  --sidebar-collapsed-width: 72px;
+  --topbar-height: 70px;
+  --right-rail-width: 336px;
+  --content-gap: 24px;
+  --radius-panel: 14px;
+  --radius-input: 10px;
+  --radius-sm: 6px;
+
+  /* Typography */
+  --font-sans: system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Shadows */
+  --shadow-panel: 0 1px 3px rgba(7, 61, 57, 0.05), 0 4px 14px rgba(7, 61, 57, 0.03);
+  --shadow-popover: 0 10px 28px rgba(6, 47, 45, 0.14);
+}

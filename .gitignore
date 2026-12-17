@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+dist-prod/
+.astro/
+
+# Logs & reports
+*.log
+npm-debug.log*
+reports/
+.system_generated/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Private reference files (never commit)
+00机场品牌信息*.txt
+Antigravity-*.md
+1首先*.txt
+
+.backup-v3/
+
+.backup-v4/

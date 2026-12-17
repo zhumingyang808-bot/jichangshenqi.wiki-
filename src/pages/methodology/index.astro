@@ -1,0 +1,22 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../data/site';
+---
+
+<BaseLayout title={`编辑与推荐方法 - ${SITE.name}`} description="说明机场神器的编辑推荐排序原则、单位成本计算公式与资料核查标准。" canonicalPath="/methodology/">
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>评测方法</span></nav>
+  <article class="panel panel-body" style="max-width:860px;line-height:1.8;">
+    <h1 style="margin:0 0 12px;font-size:28px;">编辑与推荐方法</h1>
+    <h2>1. 排序与对比说明</h2>
+    <p>首页工作台默认按编辑推荐顺序展示前六家重点品牌（快狸、极连云、光年梯、大佬云、光速云、暮光加速），排行榜页展示全部 30 家品牌。该顺序不包装为实时全网测速榜，用户可通过预算滑杆、周期切换与多品牌对比功能自由筛选。</p>
+    <h2>2. 统一每GB成本公式</h2>
+    <ul>
+      <li><strong>月付</strong>：月付金额 ÷ 月流量</li>
+      <li><strong>季付 / 半年付 / 年付（按月/每30天重置）</strong>：周期付款金额 ÷ (月流量 × 周期月数)</li>
+      <li><strong>一次性流量包</strong>：一次性支付金额 ÷ 总流量</li>
+      <li><strong>未知流量处理</strong>：凡未公布具体流量额度的套餐，均显示「暂未公布」，不参与每GB成本计算与流量条对比。</li>
+    </ul>
+    <h2>3. 优惠价标注原则</h2>
+    <p>所有预算筛选均以套餐原价为准；仅在明确适用条件的前提下另行标注优惠码折后参考价，实际结算金额以服务商结账页面为准。</p>
+  </article>
+</BaseLayout>

@@ -1,0 +1,46 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+import { ARTICLE_CATEGORIES } from '../../data/categories';
+import { SITE } from '../../data/site';
+
+const allArticles = await getCollection('articles');
+
+function getUrl(entry: (typeof allArticles)[number]): string {
+  if (entry.data.routeType === 'review') return `/reviews/${entry.slug}/`;
+  if (entry.data.routeType === 'wiki') return `/wiki/${entry.slug}/`;
+  return `/guides/${entry.slug}/`;
+}
+---
+
+<BaseLayout
+  title={`全部原创文章（共${allArticles.length}篇） - ${SITE.name}`}
+  description="浏览机场神器全站72篇原创文章，涵盖专题指南、品牌评测、预算分析、客户端、网络百科与故障排查。"
+  canonicalPath="/articles/"
+>
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>全部文章</span></nav>
+  <h1 style="margin:0 0 8px;font-size:28px;color:var(--text-primary);">全部文章（{allArticles.length}篇）</h1>
+  <p style="margin:0 0 20px;color:var(--text-muted);font-size:14.5px;">每篇文章保留唯一规范 URL，按主题分组浏览。</p>
+
+  <div style="display:flex;flex-direction:column;gap:20px;">
+    {Object.values(ARTICLE_CATEGORIES).map((cat) => {
+      const group = allArticles.filter((a) => a.data.category === cat.id);
+      if (group.length === 0) return null;
+      return (
+        <section class="panel panel-body">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <h2 style="margin:0;font-size:19px;">{cat.name}（{group.length}篇）</h2>
+            <a href={cat.hubUrl} style="font-size:13px;">进入栏目 →</a>
+          </div>
+          <ul style="margin:0;padding-left:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px 20px;">
+            {group.map((item) => (
+              <li>
+                <a href={getUrl(item)}>{item.data.title}</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      );
+    })}
+  </div>
+</BaseLayout>

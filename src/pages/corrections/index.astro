@@ -1,0 +1,17 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../data/site';
+---
+
+<BaseLayout title={`信息纠错 - ${SITE.name}`} description="向机场神器反馈品牌套餐变动、优惠码失效或技术词条勘误。" canonicalPath="/corrections/">
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>信息纠错</span></nav>
+  <article class="panel panel-body" style="max-width:860px;line-height:1.8;">
+    <h1 style="margin:0 0 12px;font-size:28px;">信息纠错</h1>
+    <p>如果您发现本站收录的套餐价格、流量额度、设备限制或优惠码与服务商最新页面不一致，欢迎通过以下方式提交纠错信息：</p>
+    <ul>
+      <li>发送邮件至：<code>{SITE.contactEmail}</code></li>
+      <li>邮件请注明：品牌名称、变动字段、新旧对比说明及核查日期。</li>
+    </ul>
+    <p>核实后的变更将同步记录在<a href="/updates/">资料更新记录</a>页面中。</p>
+  </article>
+</BaseLayout>

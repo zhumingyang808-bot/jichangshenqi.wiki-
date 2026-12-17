@@ -1,0 +1,13 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../data/site';
+---
+
+<BaseLayout title={`免责声明 - ${SITE.name}`} description="机场神器免责声明：第三方服务变动、推广链接关系与费用说明。" canonicalPath="/disclaimer/">
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>免责声明</span></nav>
+  <article class="panel panel-body" style="max-width:860px;line-height:1.8;">
+    <h1 style="margin:0 0 12px;font-size:28px;">免责声明</h1>
+    <p>机场神器不直接运营代理节点或售卖订阅服务。各品牌价格、流量政策、退款条件与优惠码可能随时由对应服务商调整，本站将在核查后同步更新，但不对第三方服务商的运营稳定性、售后争议或价格临时变动承担责任。</p>
+    <p>本站部分品牌官网入口带有推荐参数并标注 <code>rel="sponsored noopener noreferrer"</code>，通过该链接访问不会增加您的购买成本。</p>
+  </article>
+</BaseLayout>

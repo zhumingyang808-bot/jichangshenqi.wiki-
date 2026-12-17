@@ -1,0 +1,78 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+import { SITE } from '../../data/site';
+
+const comparisons = await getCollection('articles', (e) => e.data.category === 'comparison');
+---
+
+<BaseLayout
+  title={`品牌横向比较专题 - ${SITE.name}`}
+  description="汇聚快狸、极连云、光年梯、光速云、暮光加速等热门机场的同周期价格、流量与每GB成本横向对比。"
+  canonicalPath="/comparisons/"
+>
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>品牌横向比较</span></nav>
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
+    <div>
+      <h1 style="margin:0;font-size:28px;color:var(--text-primary);">品牌横向比较专题</h1>
+      <p style="margin:6px 0 0;color:var(--text-muted);font-size:14.5px;">
+        采用一致的计费周期与单位成本公式（年付按 12 个完整额度周期估算），避免跨周期直接混算。
+      </p>
+    </div>
+    <a href="/compare/" class="btn btn-primary">打开动态对比工具 →</a>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px;margin-bottom:22px;">
+    {comparisons.map((c) => (
+      <article class="panel panel-body" style="display:flex;flex-direction:column;gap:8px;">
+        <span class="badge" style="align-self:flex-start;">横向对比分析</span>
+        <h2 style="margin:0;font-size:18px;"><a href={`/guides/${c.slug}/`} style="color:var(--text-primary);">{c.data.title}</a></h2>
+        <p style="margin:0;font-size:13.5px;color:var(--text-body);line-height:1.65;flex:1;">{c.data.summary}</p>
+        <div style="display:flex;gap:8px;margin-top:6px;">
+          <a href={`/guides/${c.slug}/`} class="btn btn-secondary btn-sm">阅读对比全文</a>
+          <a href="/tools/cost-per-gb/" class="btn btn-outline btn-sm">每GB计算器</a>
+        </div>
+      </article>
+    ))}
+  </div>
+
+  <section class="panel panel-body">
+    <h2 style="margin:0 0 12px;font-size:18px;">年付核心方案同周期对照</h2>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr><th>品牌</th><th>年付方案</th><th>首次付款</th><th>折合月均</th><th>每月刷新流量</th><th>全年估算总流量</th><th>每GB成本</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><a href="/brands/guangnianti/" style="font-weight:700;">光年梯</a></td>
+            <td>年付限时套餐</td>
+            <td class="price-text num-tabular">¥89/年</td>
+            <td class="num-tabular">¥7.42/月</td>
+            <td class="num-tabular">50 GB</td>
+            <td class="num-tabular">600 GB</td>
+            <td class="teal-text num-tabular">¥0.148/GB</td>
+          </tr>
+          <tr>
+            <td><a href="/brands/muguangjiasu/" style="font-weight:700;">暮光加速</a></td>
+            <td>年付轻量方案</td>
+            <td class="price-text num-tabular">¥109/年</td>
+            <td class="num-tabular">¥9.08/月</td>
+            <td class="num-tabular">70 GB</td>
+            <td class="num-tabular">840 GB</td>
+            <td class="teal-text num-tabular">¥0.130/GB</td>
+          </tr>
+          <tr>
+            <td><a href="/brands/kuaili/" style="font-weight:700;">快狸</a></td>
+            <td>森狸年付小套餐</td>
+            <td class="price-text num-tabular">¥120/年 (8折参考 ¥96)</td>
+            <td class="num-tabular">¥10/月 (8折 ¥8)</td>
+            <td class="num-tabular">66 GB</td>
+            <td class="num-tabular">792 GB</td>
+            <td class="teal-text num-tabular">¥0.152/GB (8折 ¥0.121)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</BaseLayout>

@@ -1,0 +1,731 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import { SITE } from '../data/site';
+import { ARTICLE_CATEGORIES } from '../data/categories';
+import { getBrandById } from '../data/brands';
+import { getToolBySlug } from '../data/tools';
+import { getCollection } from 'astro:content';
+import type { MarkdownHeading } from 'astro';
+
+interface Props {
+  title: string;
+  description: string;
+  summary: string;
+  category: string;
+  routeType: 'guide' | 'review' | 'wiki';
+  slug: string;
+  publishedAt: string;
+  updatedAt: string;
+  brandId?: string;
+  relatedTools?: string[];
+  headings: MarkdownHeading[];
+  faqs?: { q: string; a: string }[];
+  wordTarget?: number;
+}
+
+const {
+  title,
+  description,
+  summary,
+  category,
+  routeType,
+  slug,
+  publishedAt,
+  updatedAt,
+  brandId,
+  relatedTools = [],
+  headings,
+  faqs = [],
+  wordTarget = 4000,
+} = Astro.props;
+
+const estMinutes = Math.max(4, Math.round(wordTarget / 450));
+
+const catMeta = ARTICLE_CATEGORIES[category] ?? {
+  name: '专题指南',
+  hubUrl: '/articles/',
+};
+
+const canonicalPath =
+  routeType === 'review'
+    ? `/reviews/${slug}/`
+    : routeType === 'wiki'
+      ? `/wiki/${slug}/`
+      : `/guides/${slug}/`;
+
+const brand = brandId ? getBrandById(brandId) : undefined;
+const toolsList = relatedTools
+  .map((tSlug) => getToolBySlug(tSlug))
+  .filter((t): t is NonNullable<typeof t> => Boolean(t));
+
+const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
+
+const allArticlesList = (await getCollection('articles')).sort((a, b) => a.slug.localeCompare(b.slug));
+const curIdx = allArticlesList.findIndex((a) => a.slug === slug);
+const prevArticle = curIdx > 0 ? allArticlesList[curIdx - 1] : null;
+const nextArticle = curIdx >= 0 && curIdx < allArticlesList.length - 1 ? allArticlesList[curIdx + 1] : null;
+
+const sameCatArticles = allArticlesList
+  .filter((a) => a.data.category === category && a.slug !== slug)
+  .slice(0, 4);
+
+function articlePath(a: (typeof allArticlesList)[number]): string {
+  if (a.data.routeType === 'review') return `/reviews/${a.slug}/`;
+  if (a.data.routeType === 'wiki') return `/wiki/${a.slug}/`;
+  return `/guides/${a.slug}/`;
+}
+
+const dictEntries = await getCollection('dictionary');
+const relatedDictTerms = dictEntries
+  .filter((t) =>
+    t.data.relatedArticles.some((ra) => ra.includes(slug)) ||
+    (category === 'wiki' && t.data.group === '线路与网络架构') ||
+    (category === 'client' && t.data.group === '协议与客户端') ||
+    (category === 'budget' && t.data.group === '性能与计费') ||
+    (category === 'troubleshooting' && t.data.group === '网络质量与带宽指标') ||
+    (category === 'ai-streaming' && t.data.group === '网络质量与带宽指标')
+  )
+  .slice(0, 4);
+const fallbackDictTerms = relatedDictTerms.length >= 3 ? relatedDictTerms : dictEntries.slice(0, 4);
+
+const autoTermPayload = dictEntries.flatMap((t) =>
+  t.data.autoLinkKeywords.map((kw) => ({
+    kw,
+    slug: t.slug,
+    zhName: t.data.zhName,
+    oneLiner: t.data.oneLiner,
+  }))
+);
+
+const jsonLd: Record<string, unknown>[] = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: '首页', item: `${SITE.url}/` },
+      { '@type': 'ListItem', position: 2, name: catMeta.name, item: `${SITE.url}${catMeta.hubUrl}` },
+      { '@type': 'ListItem', position: 3, name: title, item: `${SITE.url}${canonicalPath}` },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: title,
+    description,
+    datePublished: publishedAt,
+    dateModified: updatedAt,
+    author: { '@type': 'Organization', name: SITE.name, url: SITE.url },
+    publisher: { '@type': 'Organization', name: SITE.name, url: SITE.url },
+    mainEntityOfPage: `${SITE.url}${canonicalPath}`,
+  },
+];
+
+if (faqs.length > 0) {
+  jsonLd.push({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  });
+}
+---
+
+<BaseLayout
+  title={`${title} - ${SITE.name}`}
+  description={description}
+  canonicalPath={canonicalPath}
+  ogType="article"
+  publishedTime={publishedAt}
+  modifiedTime={updatedAt}
+  jsonLd={jsonLd}
+>
+  <nav class="breadcrumb" aria-label="面包屑导航">
+    <a href="/">首页</a>
+    <span>/</span>
+    <a href={catMeta.hubUrl}>{catMeta.name}</a>
+    <span>/</span>
+    <span>{title}</span>
+  </nav>
+
+  <div class="wiki-layout" id="wikiLayout">
+    <article class="wiki-article" data-article-slug={slug} data-article-title={title} data-article-href={canonicalPath}>
+      <header class="article-header">
+        <div class="article-badges">
+          <span class="badge">{catMeta.name}</span>
+          <span class="article-date num-tabular">更新日期：{updatedAt} · 预计阅读 {estMinutes} 分钟</span>
+        </div>
+        <h1 class="article-h1">{title}</h1>
+        <div class="article-summary-box">
+          <strong>核心摘要：</strong>{summary}
+        </div>
+      </header>
+
+      <div class="article-prose" data-pagefind-body>
+        <slot />
+      </div>
+
+      <div id="termPopoverBox" class="term-popover" hidden role="dialog" aria-label="术语解释">
+        <div class="term-pop-head">
+          <strong id="termPopTitle"></strong>
+          <button type="button" id="termPopClose" aria-label="关闭解释">✕</button>
+        </div>
+        <p id="termPopDesc"></p>
+        <a id="termPopLink" href="/dictionary/">查看完整词条 →</a>
+      </div>
+
+      {faqs.length > 0 && (
+        <section class="article-faq-section" aria-label="常见问题">
+          <h2>常见问题</h2>
+          <div class="faq-stack">
+            {faqs.map((f) => (
+              <details class="faq-card" open>
+                <summary>{f.q}</summary>
+                <p>{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
+    </article>
+
+    <aside class="wiki-aside" aria-label="文章目录与相关工具">
+      <div class="panel aside-card">
+        <div class="aside-progress-wrap">
+          <div class="aside-progress-label">
+            <span>阅读进度</span>
+            <span id="readProgressPct" class="num-tabular">0%</span>
+          </div>
+          <div class="aside-progress-track">
+            <div class="aside-progress-bar" id="readProgressBar"></div>
+          </div>
+        </div>
+
+        <div class="aside-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="favArticleBtn">收藏文章</button>
+          <button type="button" class="btn btn-outline btn-sm" id="copyArticleLinkBtn">复制链接</button>
+          <button type="button" class="btn btn-outline btn-sm" id="wideModeBtn">宽屏模式</button>
+        </div>
+      </div>
+
+      {tocHeadings.length > 0 && (
+        <div class="panel aside-card">
+          <h2 class="aside-title">文章目录</h2>
+          <ul class="toc-list" id="articleTocList">
+            {tocHeadings.map((h) => (
+              <li class={`toc-depth-${h.depth}`}>
+                <a href={`#${h.slug}`} data-toc-target={h.slug}>{h.text}</a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {brand && (
+        <div class="panel aside-card">
+          <h2 class="aside-title">关联品牌档案</h2>
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+            <img src={brand.iconPath} alt={`${brand.name}图标`} width="32" height="32" style="border-radius:8px;" />
+            <div>
+              <div style="font-weight:700;color:var(--text-primary);">{brand.name}</div>
+              {brand.couponCode && <div style="font-size:12px;color:var(--price-amber);">优惠码：{brand.couponCode}</div>}
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <a href={`/brands/${brand.slug}/`} class="btn btn-outline btn-sm" style="flex:1;">品牌档案</a>
+            <a href={brand.registerUrl} target="_blank" rel="sponsored noopener noreferrer" class="btn btn-primary btn-sm" style="flex:1;">官网入口</a>
+          </div>
+        </div>
+      )}
+
+      {toolsList.length > 0 && (
+        <div class="panel aside-card">
+          <h2 class="aside-title">配套实用工具</h2>
+          <ul class="aside-links">
+            {toolsList.map((t) => (
+              <li><a href={`/tools/${t.slug}/`}>{t.title} →</a></li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {sameCatArticles.length > 0 && (
+        <div class="panel aside-card">
+          <h2 class="aside-title">相关深度文章</h2>
+          <ul class="aside-links">
+            {sameCatArticles.map((sa) => (
+              <li><a href={articlePath(sa)}>{sa.data.title}</a></li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div class="panel aside-card">
+        <h2 class="aside-title">相关术语词典</h2>
+        <ul class="aside-links">
+          {fallbackDictTerms.map((dt) => (
+            <li><a href={`/dictionary/${dt.slug}/`}>{dt.data.zhName}</a></li>
+          ))}
+          <li><a href="/dictionary/">全部 60 个词条 →</a></li>
+        </ul>
+      </div>
+
+      {(prevArticle || nextArticle) && (
+        <div class="panel aside-card">
+          <h2 class="aside-title">上下篇导航</h2>
+          <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
+            {prevArticle && <a href={articlePath(prevArticle)}>← 上一篇：{prevArticle.data.title}</a>}
+            {nextArticle && <a href={articlePath(nextArticle)}>下一篇：{nextArticle.data.title} →</a>}
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="backToTopBtn" style="width:100%;margin-top:12px;">返回顶部</button>
+        </div>
+      )}
+    </aside>
+  </div>
+  <script id="autoTermData" type="application/json" set:html={JSON.stringify(autoTermPayload)}></script>
+</BaseLayout>
+
+<style>
+  .wiki-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 840px) 280px;
+    gap: 32px;
+    align-items: start;
+    justify-content: space-between;
+  }
+
+  .wiki-layout.is-wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wiki-layout.is-wide .wiki-aside {
+    display: none;
+  }
+
+  .wiki-article {
+    min-width: 0;
+  }
+
+  .article-header {
+    margin-bottom: 24px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .article-badges {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .article-date {
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .article-h1 {
+    margin: 0 0 14px;
+    font-size: 32px;
+    line-height: 1.3;
+    color: var(--text-primary);
+    font-weight: 800;
+  }
+
+  .article-summary-box {
+    background: var(--bg-mint-soft);
+    border-left: 4px solid var(--brand-primary);
+    padding: 13px 16px;
+    border-radius: 0 10px 10px 0;
+    font-size: 15.5px;
+    color: var(--text-primary);
+    line-height: 1.75;
+  }
+
+  .article-prose {
+    font-size: 17px;
+    line-height: 1.88;
+    color: var(--text-body);
+  }
+
+  .article-prose :global(h2) {
+    margin: 34px 0 12px;
+    font-size: 23px;
+    color: var(--text-primary);
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .article-prose :global(h3) {
+    margin: 24px 0 10px;
+    font-size: 18.5px;
+    color: var(--text-primary);
+  }
+
+  .article-prose :global(p) {
+    margin: 0 0 16px;
+  }
+
+  .article-prose :global(ul),
+  .article-prose :global(ol) {
+    margin: 0 0 16px;
+    padding-left: 22px;
+  }
+
+  .article-prose :global(li) {
+    margin-bottom: 6px;
+  }
+
+  .article-prose :global(table) {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 20px 0;
+    font-size: 14.5px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    display: block;
+    overflow-x: auto;
+  }
+
+  .article-prose :global(th),
+  .article-prose :global(td) {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border-subtle);
+    text-align: left;
+  }
+
+  .article-prose :global(th) {
+    background: #F6FBF9;
+    color: var(--text-primary);
+    font-weight: 700;
+  }
+
+  .article-prose :global(blockquote) {
+    margin: 18px 0;
+    padding: 12px 16px;
+    background: var(--notice-bg);
+    border-left: 3px solid var(--price-amber);
+    border-radius: 0 8px 8px 0;
+    color: var(--text-primary);
+  }
+
+  .article-faq-section {
+    margin-top: 36px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .faq-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .faq-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 12px 16px;
+  }
+
+  .faq-card summary {
+    font-weight: 700;
+    cursor: pointer;
+    color: var(--text-primary);
+  }
+
+  .faq-card p {
+    margin: 8px 0 0;
+    font-size: 15px;
+    line-height: 1.7;
+  }
+
+  .wiki-aside {
+    position: sticky;
+    top: calc(var(--topbar-height) + 16px);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .aside-card {
+    padding: 14px 16px;
+  }
+
+  .aside-title {
+    margin: 0 0 10px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .aside-progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+
+  .aside-progress-track {
+    height: 6px;
+    border-radius: 999px;
+    background: #E6F0EE;
+    overflow: hidden;
+    margin-bottom: 12px;
+  }
+
+  .aside-progress-bar {
+    height: 100%;
+    width: 0%;
+    background: var(--brand-primary);
+    transition: width 0.1s ease;
+  }
+
+  .aside-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .toc-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 280px;
+    overflow-y: auto;
+  }
+
+  .toc-list a {
+    font-size: 13px;
+    color: var(--text-muted);
+    display: block;
+    line-height: 1.4;
+  }
+
+  .toc-list a.is-active,
+  .toc-list a:hover {
+    color: var(--brand-primary);
+    font-weight: 600;
+  }
+
+  .toc-depth-3 {
+    padding-left: 12px;
+  }
+
+  .aside-links {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    font-size: 13px;
+  }
+
+  :global(.wiki-term-link) {
+    color: var(--brand-hover);
+    border-bottom: 1px dashed var(--brand-primary);
+    text-decoration: none;
+    font-weight: 600;
+  }
+
+  :global(.wiki-term-link:hover) {
+    background: var(--bg-mint-soft);
+  }
+
+  .term-popover {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    max-width: 340px;
+    background: var(--bg-surface);
+    border: 1px solid var(--brand-primary);
+    border-radius: 12px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow-popover);
+    z-index: 70;
+    font-size: 13.5px;
+  }
+
+  .term-pop-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    color: var(--text-primary);
+  }
+
+  .term-pop-head button {
+    border: none;
+    background: none;
+    cursor: pointer;
+    color: var(--text-muted);
+  }
+
+  .term-popover p {
+    margin: 0 0 8px;
+    color: var(--text-body);
+    line-height: 1.55;
+  }
+
+  @media (max-width: 1120px) {
+    .wiki-layout {
+      grid-template-columns: 1fr;
+    }
+    .wiki-aside {
+      position: static;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .article-h1 {
+      font-size: 24px;
+    }
+    .article-prose {
+      font-size: 16px;
+    }
+  }
+</style>
+
+<script>
+  import { getFavorites, toggleFavoriteArticle } from '../utils/favorites';
+  import { recordHistory } from '../utils/history';
+
+  const articleEl = document.querySelector<HTMLElement>('.wiki-article');
+  const slug = articleEl?.dataset.articleSlug || '';
+  const title = articleEl?.dataset.articleTitle || '';
+  const href = articleEl?.dataset.articleHref || window.location.pathname;
+
+  if (slug && title) {
+    recordHistory({ type: 'article', slug, title, href });
+  }
+
+  const favBtn = document.getElementById('favArticleBtn');
+  const syncFav = () => {
+    if (!favBtn || !slug) return;
+    const saved = getFavorites().articles.includes(slug);
+    favBtn.textContent = saved ? '已收藏 ✓' : '收藏文章';
+  };
+  syncFav();
+
+  favBtn?.addEventListener('click', () => {
+    if (!slug) return;
+    toggleFavoriteArticle(slug);
+    syncFav();
+  });
+
+  document.getElementById('copyArticleLinkBtn')?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      alert('已复制文章链接');
+    } catch {
+      prompt('复制以下链接：', window.location.href);
+    }
+  });
+
+  document.getElementById('wideModeBtn')?.addEventListener('click', () => {
+    const layout = document.getElementById('wikiLayout');
+    layout?.classList.toggle('is-wide');
+  });
+
+  document.getElementById('backToTopBtn')?.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  // Auto-link first occurrence of up to 6 dictionary terms in prose paragraphs
+  (function initAutoTerms() {
+    const prose = document.querySelector('.article-prose');
+    const dataEl = document.getElementById('autoTermData');
+    const pop = document.getElementById('termPopoverBox');
+    const popTitle = document.getElementById('termPopTitle');
+    const popDesc = document.getElementById('termPopDesc');
+    const popLink = document.getElementById('termPopLink') as HTMLAnchorElement | null;
+    if (!prose || !dataEl) return;
+
+    const terms: { kw: string; slug: string; zhName: string; oneLiner: string }[] = JSON.parse(
+      dataEl.textContent || '[]'
+    );
+    const linkedSlugs = new Set<string>();
+    const MAX_LINKS = 6;
+    const targets = Array.from(prose.querySelectorAll('p, li'));
+
+    for (const el of targets) {
+      if (linkedSlugs.size >= MAX_LINKS) break;
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+          const parent = node.parentElement;
+          if (!parent) return NodeFilter.FILTER_REJECT;
+          if (parent.closest('a, code, pre, h1, h2, h3, h4')) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        },
+      });
+      const textNodes: Text[] = [];
+      let cur: Node | null;
+      while ((cur = walker.nextNode())) textNodes.push(cur as Text);
+
+      for (const tn of textNodes) {
+        if (linkedSlugs.size >= MAX_LINKS) break;
+        const text = tn.nodeValue || '';
+        for (const t of terms) {
+          if (linkedSlugs.has(t.slug)) continue;
+          const idx = text.indexOf(t.kw);
+          if (idx === -1) continue;
+
+          const before = document.createTextNode(text.slice(0, idx));
+          const a = document.createElement('a');
+          a.href = `/dictionary/${t.slug}/`;
+          a.className = 'wiki-term-link';
+          a.textContent = t.kw;
+          a.title = `${t.zhName}：${t.oneLiner}`;
+          a.dataset.termName = t.zhName;
+          a.dataset.termDesc = t.oneLiner;
+          const after = document.createTextNode(text.slice(idx + t.kw.length));
+
+          const parent = tn.parentNode;
+          if (parent) {
+            parent.insertBefore(before, tn);
+            parent.insertBefore(a, tn);
+            parent.insertBefore(after, tn);
+            parent.removeChild(tn);
+            linkedSlugs.add(t.slug);
+          }
+          break;
+        }
+      }
+    }
+
+    prose.addEventListener('click', (e) => {
+      const me = e as MouseEvent;
+      const link = (e.target as HTMLElement).closest<HTMLAnchorElement>('.wiki-term-link');
+      if (!link || !pop || !popTitle || !popDesc || !popLink) return;
+      if (window.innerWidth <= 900 && !me.ctrlKey && !me.metaKey) {
+        e.preventDefault();
+        popTitle.textContent = link.dataset.termName || '';
+        popDesc.textContent = link.dataset.termDesc || '';
+        popLink.href = link.href;
+        pop.hidden = false;
+      }
+    });
+
+    document.getElementById('termPopClose')?.addEventListener('click', () => {
+      if (pop) pop.hidden = true;
+    });
+  })();
+
+  const bar = document.getElementById('readProgressBar');
+  const pctEl = document.getElementById('readProgressPct');
+  window.addEventListener('scroll', () => {
+    const doc = document.documentElement;
+    const maxScroll = doc.scrollHeight - doc.clientHeight;
+    if (maxScroll <= 0) return;
+    const pct = Math.min(100, Math.max(0, Math.round((window.scrollY / maxScroll) * 100)));
+    if (bar) bar.style.width = `${pct}%`;
+    if (pctEl) pctEl.textContent = `${pct}%`;
+  }, { passive: true });
+</script>

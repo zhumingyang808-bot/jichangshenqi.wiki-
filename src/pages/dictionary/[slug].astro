@@ -1,0 +1,186 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+import { getToolBySlug } from '../../data/tools';
+import { SITE } from '../../data/site';
+
+export async function getStaticPaths() {
+  const entries = await getCollection('dictionary');
+  return entries.map((entry) => ({
+    params: { slug: entry.slug },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+const { Content } = await entry.render();
+
+const allArticles = await getCollection('articles');
+const articleUrlMap = new Map(
+  allArticles.map((a) => {
+    const prefix = a.data.routeType === 'review' ? '/reviews/' : a.data.routeType === 'wiki' ? '/wiki/' : '/guides/';
+    return [a.slug, { url: `${prefix}${a.slug}/`, title: a.data.title }];
+  })
+);
+
+const allTerms = await getCollection('dictionary');
+const siblings = allTerms
+  .filter((t) => t.data.group === entry.data.group && t.slug !== entry.slug)
+  .sort((a, b) => a.data.order - b.data.order)
+  .slice(0, 5);
+
+const tools = entry.data.relatedTools
+  .map((s) => getToolBySlug(s))
+  .filter((t): t is NonNullable<typeof t> => Boolean(t));
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: '首页', item: `${SITE.url}/` },
+      { '@type': 'ListItem', position: 2, name: '网络术语词典', item: `${SITE.url}/dictionary/` },
+      { '@type': 'ListItem', position: 3, name: entry.data.zhName, item: `${SITE.url}/dictionary/${entry.slug}/` },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'DefinedTerm',
+    name: entry.data.zhName,
+    alternateName: entry.data.enName,
+    description: entry.data.oneLiner,
+    inDefinedTermSet: `${SITE.url}/dictionary/`,
+    url: `${SITE.url}/dictionary/${entry.slug}/`,
+  },
+];
+---
+
+<BaseLayout
+  title={`${entry.data.zhName} (${entry.data.enName}) - 网络术语词典 - ${SITE.name}`}
+  description={entry.data.oneLiner}
+  canonicalPath={`/dictionary/${entry.slug}/`}
+  jsonLd={jsonLd}
+>
+  <nav class="breadcrumb">
+    <a href="/">首页</a><span>/</span>
+    <a href="/dictionary/">网络术语词典</a><span>/</span>
+    <span>{entry.data.zhName}</span>
+  </nav>
+
+  <div class="dict-detail-grid">
+    <article class="panel panel-body dict-article" data-pagefind-body>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
+        <span class="badge">{entry.data.group}</span>
+        <span class="num-tabular" style="font-size:12.5px;color:var(--text-muted);">词条 #{String(entry.data.order).padStart(2, '0')}</span>
+      </div>
+
+      <h1 style="margin:0 0 6px;font-size:30px;color:var(--text-primary);">{entry.data.zhName}</h1>
+      <div style="font-size:14px;color:var(--brand-hover);font-family:var(--font-mono);margin-bottom:16px;">{entry.data.enName}</div>
+
+      <div style="background:var(--bg-mint-soft);border-left:4px solid var(--brand-primary);padding:12px 16px;border-radius:0 10px 10px 0;margin-bottom:22px;font-size:15.5px;color:var(--text-primary);">
+        <strong>一句话解释：</strong>{entry.data.oneLiner}
+      </div>
+
+      <div class="dict-prose">
+        <Content />
+      </div>
+
+      {entry.data.sources.length > 0 && (
+        <section style="margin-top:24px;padding-top:16px;border-top:1px solid var(--border-subtle);font-size:13px;color:var(--text-muted);">
+          <strong>参考来源：</strong>{entry.data.sources.join('；')}
+        </section>
+      )}
+    </article>
+
+    <aside class="dict-aside">
+      {entry.data.relatedArticles.length > 0 && (
+        <div class="panel panel-body">
+          <h2 style="margin:0 0 10px;font-size:15px;">相关深度阅读</h2>
+          <ul style="margin:0;padding-left:18px;line-height:1.9;font-size:13.5px;">
+            {entry.data.relatedArticles.map((href) => {
+              const slugKey = href.replace(/^\/(?:wiki|guides|reviews)\/|\/$/g, '');
+              const found = articleUrlMap.get(slugKey);
+              if (found) return <li><a href={found.url}>{found.title}</a></li>;
+              return <li><a href="/wiki/">网络百科目录 →</a></li>;
+            })}
+          </ul>
+        </div>
+      )}
+
+      {tools.length > 0 && (
+        <div class="panel panel-body">
+          <h2 style="margin:0 0 10px;font-size:15px;">关联实用工具</h2>
+          <ul style="margin:0;padding-left:18px;line-height:1.9;font-size:13.5px;">
+            {tools.map((tl) => <li><a href={`/tools/${tl.slug}/`}>{tl.title}</a></li>)}
+          </ul>
+        </div>
+      )}
+
+      <div class="panel panel-body">
+        <h2 style="margin:0 0 10px;font-size:15px;">同组术语</h2>
+        <ul style="margin:0;padding-left:18px;line-height:1.9;font-size:13.5px;">
+          {siblings.map((s) => <li><a href={`/dictionary/${s.slug}/`}>{s.data.zhName}</a></li>)}
+        </ul>
+      </div>
+    </aside>
+  </div>
+</BaseLayout>
+
+<style>
+  .dict-detail-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 290px;
+    gap: 24px;
+    align-items: start;
+  }
+  .dict-prose :global(h2) {
+    margin: 26px 0 10px;
+    font-size: 20px;
+    color: var(--text-primary);
+  }
+  .dict-prose :global(p) {
+    margin: 0 0 14px;
+    font-size: 16px;
+    line-height: 1.85;
+    color: var(--text-body);
+  }
+  .dict-prose :global(ol),
+  .dict-prose :global(ul) {
+    margin: 0 0 16px;
+    padding-left: 20px;
+    font-size: 15.5px;
+    line-height: 1.8;
+  }
+  .dict-prose :global(table) {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    font-size: 14px;
+    border: 1px solid var(--border-subtle);
+  }
+  .dict-prose :global(th),
+  .dict-prose :global(td) {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border-subtle);
+    text-align: left;
+  }
+  .dict-prose :global(th) {
+    background: #F6FBF9;
+    font-weight: 700;
+  }
+  .dict-aside {
+    position: sticky;
+    top: calc(var(--topbar-height) + 16px);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  @media (max-width: 1024px) {
+    .dict-detail-grid {
+      grid-template-columns: 1fr;
+    }
+    .dict-aside {
+      position: static;
+    }
+  }
+</style>

@@ -1,0 +1,40 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+import { SITE } from '../../data/site';
+
+const posts = await getCollection('articles', (e) => e.data.category === 'risk');
+---
+
+<BaseLayout
+  title={`长期订阅与风险管理专题 - ${SITE.name}`}
+  description="了解机场长期订阅风险控制、仿冒网站识别、退款与续费规则限制、主备机场费用分配及账户安全实践。"
+  canonicalPath="/risk/"
+>
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>长期使用风险专题</span></nav>
+  <h1 style="margin:0 0 10px;font-size:30px;color:var(--text-primary);">长期订阅与风险管理专题</h1>
+  <p style="margin:0 0 22px;color:var(--text-body);font-size:15px;line-height:1.8;max-width:860px;">
+    任何跨境网络订阅服务都可能面临线路调整、域名迁移、价格变更或服务波动。理性控制单次预付周期、核实官方入口拼写、并建立「主力 + 一次性备用」双保险结构，是降低长期使用风险的核心方法。
+  </p>
+
+  <section class="panel panel-body" style="margin-bottom:20px;">
+    <h2 style="margin:0 0 12px;font-size:19px;">购前与续费五项风控核查</h2>
+    <ul style="margin:0;padding-left:20px;line-height:1.95;font-size:14.5px;">
+      <li><strong>先月付试水，再评估长周期</strong>：首次接触新品牌避免直接下单年付，先通过短周期验证本地兼容与晚高峰表现。</li>
+      <li><strong>核对首购优惠与续费原价</strong>：明确优惠码是否仅限首期有效，用 12 个月总支出核算真实成本。</li>
+      <li><strong>保留官方书签与唯一密码</strong>：不复用日常常用密码，不在来历不明的第三方在线转换网页粘贴订阅链接。</li>
+      <li><strong>控制单次资金敞口</strong>：主力套餐搭配小额一次性流量包（如 99 元 100G），分散单一服务商波动风险。</li>
+      <li><strong>跟踪价格与条款变更</strong>：定期对照<a href="/price-history/">套餐价格变化记录</a>与服务条款。</li>
+    </ul>
+  </section>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;">
+    {posts.map((p) => (
+      <article class="panel panel-body">
+        <h2 style="margin:0 0 8px;font-size:17.5px;"><a href={`/guides/${p.slug}/`} style="color:var(--text-primary);">{p.data.title}</a></h2>
+        <p style="margin:0 0 10px;font-size:13.5px;color:var(--text-body);line-height:1.65;">{p.data.summary}</p>
+        <a href={`/guides/${p.slug}/`} class="btn btn-outline btn-sm">阅读全文 →</a>
+      </article>
+    ))}
+  </div>
+</BaseLayout>

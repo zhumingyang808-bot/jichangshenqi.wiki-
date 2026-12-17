@@ -1,0 +1,170 @@
+---
+import { SITE } from '../../data/site';
+---
+
+<footer class="site-footer" role="contentinfo">
+  <div class="footer-grid">
+    <div class="footer-col">
+      <div class="footer-brand">
+        <img src="/icons/logo-mark.svg" alt="机场神器标志" width="32" height="32" />
+        <div>
+          <div class="footer-brand-title">{SITE.name}</div>
+          <div class="footer-brand-domain">{SITE.domain}</div>
+        </div>
+      </div>
+      <p class="footer-desc">
+        {SITE.slogan}专注机场品牌数据库、套餐成本核算、客户端兼容指南与网络知识百科的中文工具工作台。
+      </p>
+      <p class="footer-contact">联系与纠错：{SITE.contactEmail}</p>
+    </div>
+
+    <div class="footer-col">
+      <h3 class="footer-heading">核心栏目</h3>
+      <ul class="footer-links">
+        <li><a href="/recommend/">机场推荐</a></li>
+        <li><a href="/ranking/">机场排行榜</a></li>
+        <li><a href="/brands/">品牌数据库</a></li>
+        <li><a href="/plans/">套餐价格库</a></li>
+        <li><a href="/tools/">12款实用工具</a></li>
+        <li><a href="/clients/">客户端指南</a></li>
+        <li><a href="/wiki/">网络百科</a></li>
+        <li><a href="/articles/">全部文章</a></li>
+      </ul>
+    </div>
+
+    <div class="footer-col">
+      <h3 class="footer-heading">说明与政策</h3>
+      <ul class="footer-links">
+        <li><a href="/about/">关于机场神器</a></li>
+        <li><a href="/methodology/">编辑与推荐方法</a></li>
+        <li><a href="/updates/">资料更新记录</a></li>
+        <li><a href="/corrections/">信息纠错</a></li>
+        <li><a href="/privacy/">隐私政策</a></li>
+        <li><a href="/terms/">使用条款</a></li>
+        <li><a href="/disclaimer/">免责声明</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="footer-bottom">
+    <span>{SITE.copyright}</span>
+    <span class="footer-bottom-links">
+      <a href="/sitemap/">HTML 网站地图</a>
+      <span>·</span>
+      <a href="/rss.xml">RSS 订阅</a>
+    </span>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    background: var(--nav-bg);
+    color: var(--text-on-dark);
+    padding: 36px 28px 24px;
+    margin-top: 32px;
+    border-top: 1px solid rgba(95, 229, 202, 0.16);
+  }
+
+  .footer-grid {
+    max-width: 1544px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr;
+    gap: 28px;
+  }
+
+  .footer-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .footer-brand-title {
+    font-size: 17px;
+    font-weight: 700;
+    color: #FFFFFF;
+  }
+
+  .footer-brand-domain {
+    font-size: 12px;
+    color: var(--mint-highlight);
+  }
+
+  .footer-desc {
+    margin: 0 0 10px;
+    font-size: 13.5px;
+    color: var(--text-on-dark-muted);
+    line-height: 1.7;
+    max-width: 380px;
+  }
+
+  .footer-contact {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-on-dark);
+  }
+
+  .footer-heading {
+    margin: 0 0 12px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #FFFFFF;
+  }
+
+  .footer-links {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+  }
+
+  .footer-links a {
+    font-size: 13.5px;
+    color: var(--text-on-dark-muted);
+  }
+
+  .footer-links a:hover {
+    color: var(--mint-highlight);
+  }
+
+  .footer-bottom {
+    max-width: 1544px;
+    margin: 24px auto 0;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+    color: var(--text-on-dark-muted);
+    flex-wrap: wrap;
+  }
+
+  .footer-bottom-links {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .footer-bottom-links a {
+    color: var(--text-on-dark-muted);
+  }
+
+  .footer-bottom-links a:hover {
+    color: var(--mint-highlight);
+  }
+
+  @media (max-width: 900px) {
+    .footer-grid {
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    .site-footer {
+      padding: 28px 16px 88px;
+    }
+  }
+</style>

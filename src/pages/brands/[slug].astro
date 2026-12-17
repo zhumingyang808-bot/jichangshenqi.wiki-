@@ -1,0 +1,275 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { BRANDS } from '../../data/brands';
+import { getPlansByBrandId } from '../../data/plans';
+import { calculatePlanCost, formatPrice, formatCostPerGb } from '../../utils/pricing';
+import { SITE } from '../../data/site';
+
+export function getStaticPaths() {
+  return BRANDS.map((brand) => ({
+    params: { slug: brand.slug },
+    props: { brand },
+  }));
+}
+
+const { brand } = Astro.props;
+const plans = getPlansByBrandId(brand.id);
+const entryPlan = plans.find((p) => p.billingCycle === 'monthly' && p.isEntry) ?? plans[0];
+const isThinBrand =
+  plans.length === 1 &&
+  entryPlan?.monthlyQuotaGb === null &&
+  entryPlan?.totalQuotaGb === null &&
+  !brand.couponCode &&
+  brand.lineType === '未公布' &&
+  !brand.reviewSlug;
+
+const peerBrands = BRANDS.filter((b) => b.id !== brand.id).slice(0, 4);
+
+const cycleLabels: Record<string, string> = {
+  monthly: '月付',
+  quarterly: '季付',
+  semiannual: '半年付',
+  annual: '年付',
+  onetime: '一次性',
+  custom: '定制/待确认周期',
+};
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: '首页', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: '品牌数据库', item: `${SITE.url}/brands/` },
+    { '@type': 'ListItem', position: 3, name: brand.name, item: `${SITE.url}/brands/${brand.slug}/` },
+  ],
+};
+---
+
+<BaseLayout
+  title={`${brand.name}套餐价格、优惠码与品牌档案 - ${SITE.name}`}
+  description={brand.summary}
+  canonicalPath={`/brands/${brand.slug}/`}
+  noindex={isThinBrand}
+  jsonLd={jsonLd}
+>
+  <nav class="breadcrumb" aria-label="面包屑导航">
+    <a href="/">首页</a><span>/</span>
+    <a href="/brands/">品牌数据库</a><span>/</span>
+    <span>{brand.name}</span>
+  </nav>
+
+  <div data-pagefind-body>
+  <section class="panel panel-body brand-hero-card" data-brand-slug={brand.slug} data-brand-name={brand.name} data-brand-id={brand.id}>
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:16px;">
+      <div style="display:flex;align-items:center;gap:14px;">
+        <img src={brand.iconPath} alt={`${brand.name}图标`} width="52" height="52" style="border-radius:12px;" />
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <h1 style="margin:0;font-size:28px;color:var(--text-primary);">{brand.name}</h1>
+            <span class="badge">{brand.isTopSix ? `编辑推荐 TOP ${String(brand.rank).padStart(2, '0')}` : `收录编号 #${brand.rank}`}</span>
+            {brand.foundedYear && <span class="badge">始于 {brand.foundedYear}</span>}
+          </div>
+          <p style="margin:6px 0 0;font-size:14px;color:var(--text-muted);">
+            最后核查：{brand.lastChecked} · 邀请参数：<code class="num-tabular">{brand.inviteCode}</code>
+          </p>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn btn-outline" id="brandCompareBtn">加入对比</button>
+        <button type="button" class="btn btn-secondary" id="brandFavBtn">收藏品牌</button>
+        {brand.reviewSlug && <a href={`/reviews/${brand.reviewSlug}/`} class="btn btn-outline">深度评测</a>}
+        <a href={brand.registerUrl} target="_blank" rel="sponsored noopener noreferrer" class="btn btn-primary">前往官网入口</a>
+      </div>
+    </div>
+
+    <p style="margin:16px 0 0;font-size:15.5px;line-height:1.75;color:var(--text-body);">{brand.summary}</p>
+  </section>
+
+  {brand.couponCode && (
+    <section class="panel panel-body" style="margin-top:16px;background:var(--notice-bg);border-color:var(--notice-border);">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+        <div>
+          <strong style="color:var(--text-primary);">可用优惠码：<code style="font-size:16px;color:var(--price-amber);">{brand.couponCode}</code></strong>
+          <div style="font-size:13.5px;color:var(--text-body);margin-top:4px;">{brand.couponScope ?? brand.couponSummary}</div>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" id="copyBrandCouponBtn" data-coupon={brand.couponCode}>复制优惠码</button>
+      </div>
+    </section>
+  )}
+
+  <section class="panel" style="margin-top:18px;">
+    <div class="panel-header">
+      <h2 style="margin:0;font-size:18px;color:var(--text-primary);">套餐价格与每GB成本明细</h2>
+      <span style="font-size:12.5px;color:var(--text-muted);">共 {plans.length} 款在售方案</span>
+    </div>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>套餐名称</th>
+            <th>周期</th>
+            <th>原价</th>
+            <th>流量额度</th>
+            <th>倍率</th>
+            <th>每GB成本</th>
+            <th>说明与优惠参考</th>
+          </tr>
+        </thead>
+        <tbody>
+          {plans.map((p) => {
+            const cost = calculatePlanCost({
+              price: p.price,
+              billingCycle: p.billingCycle,
+              monthlyQuotaGb: p.monthlyQuotaGb,
+              totalQuotaGb: p.totalQuotaGb,
+              resetsMonthly: p.resetsMonthly,
+              multiplier: p.multiplier,
+            });
+            const quota = p.monthlyQuotaGb ?? p.totalQuotaGb;
+            return (
+              <tr>
+                <td>
+                  <strong>{p.name}</strong>
+                  <div style="font-size:12px;color:var(--text-muted);">{p.tierLabel}</div>
+                </td>
+                <td>{cycleLabels[p.billingCycle] ?? p.billingCycle}</td>
+                <td class="num-tabular">
+                  <span class="price-text">{formatPrice(p.price)}</span>
+                  {cost.monthlyEquivalent !== null && p.billingCycle === 'annual' && (
+                    <div style="font-size:11.5px;color:var(--text-muted);">折合 {formatPrice(cost.monthlyEquivalent)}/月</div>
+                  )}
+                </td>
+                <td class="num-tabular">{quota !== null ? `${quota} GB` : '暂未公布'}</td>
+                <td class="num-tabular">{p.multiplier !== null ? `${p.multiplier}x` : '暂未公布'}</td>
+                <td class="num-tabular">{formatCostPerGb(cost.costPerGb)}</td>
+                <td style="font-size:12.5px;color:var(--text-body);max-width:320px;">
+                  {p.resetNote}
+                  {p.discountNote && <div style="color:var(--price-amber);margin-top:2px;">{p.discountNote}</div>}
+                  {p.note && <div style="color:var(--text-muted);margin-top:2px;">{p.note}</div>}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="brand-meta-grid" style="margin-top:18px;">
+    <div class="panel panel-body">
+      <h2 class="meta-h2">核心规格与适用人群</h2>
+      <ul class="meta-list">
+        <li><strong>线路类型：</strong>{brand.lineType}</li>
+        <li><strong>设备限制：</strong>{brand.deviceLimit ?? '暂未公布'}</li>
+        <li><strong>流量倍率：</strong>{brand.multiplierNote ?? '暂未公布'}</li>
+        <li><strong>协议说明：</strong>{brand.protocols.length ? brand.protocols.join('、') : '以官网客户端配置为准'}</li>
+        <li><strong>节点地区：</strong>{brand.nodeRegions.length ? brand.nodeRegions.join('、') : '以官网控制台节点列表为准'}</li>
+      </ul>
+      <h3 style="font-size:14.5px;margin:14px 0 8px;">适用人群</h3>
+      <ul class="meta-list">
+        {brand.suitableFor.map((s) => <li>{s}</li>)}
+      </ul>
+    </div>
+
+    <div class="panel panel-body">
+      <h2 class="meta-h2">购买条件与服务说明</h2>
+      <ul class="meta-list">
+        {brand.highlights.map((h) => <li>{h}</li>)}
+        {brand.purchaseNotes.map((n) => <li>{n}</li>)}
+      </ul>
+      <p style="font-size:13px;color:var(--text-muted);margin-top:12px;">
+        <strong>服务与退款提示：</strong>{brand.termsNote} {brand.refundNote}
+      </p>
+    </div>
+  </section>
+
+  <section class="panel panel-body" style="margin-top:18px;">
+    <h2 class="meta-h2">同梯队品牌对照与相关工具</h2>
+    <p style="margin:0 0 12px;font-size:14px;color:var(--text-body);">
+      您可以将 {brand.name} 加入对比列表，与同预算区间品牌并排核对每GB成本，或使用<a href="/tools/actual-cost/">实际流量使用成本计算器</a>测算个人真实利用率。
+    </p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+      {peerBrands.map((pb) => (
+        <a href={`/brands/${pb.slug}/`} class="btn btn-outline btn-sm">对比 {pb.name}</a>
+      ))}
+      <a href={`/compare/?ids=${brand.id},kuaili,jilianyun`} class="btn btn-secondary btn-sm">进入多品牌对比 →</a>
+    </div>
+  </section>
+  </div>
+</BaseLayout>
+
+<style>
+  .brand-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .meta-h2 {
+    margin: 0 0 12px;
+    font-size: 17px;
+    color: var(--text-primary);
+  }
+  .meta-list {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 14px;
+    line-height: 1.75;
+  }
+  @media (max-width: 768px) {
+    .brand-meta-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<script>
+  import { getSavedCompareIds, toggleCompareId } from '../../utils/comparison';
+  import { getFavorites, toggleFavoriteBrand } from '../../utils/favorites';
+  import { recordHistory } from '../../utils/history';
+
+  const card = document.querySelector<HTMLElement>('.brand-hero-card');
+  const brandId = card?.dataset.brandId || '';
+  const brandSlug = card?.dataset.brandSlug || '';
+  const brandName = card?.dataset.brandName || '';
+
+  if (brandSlug && brandName) {
+    recordHistory({ type: 'brand', slug: brandSlug, title: brandName, href: `/brands/${brandSlug}/` });
+  }
+
+  const cmpBtn = document.getElementById('brandCompareBtn');
+  const favBtn = document.getElementById('brandFavBtn');
+
+  const syncButtons = () => {
+    if (cmpBtn && brandId) {
+      cmpBtn.textContent = getSavedCompareIds().includes(brandId) ? '已加入对比 ✓' : '加入对比';
+    }
+    if (favBtn && brandSlug) {
+      favBtn.textContent = getFavorites().brands.includes(brandSlug) ? '已收藏 ✓' : '收藏品牌';
+    }
+  };
+  syncButtons();
+
+  cmpBtn?.addEventListener('click', () => {
+    if (!brandId) return;
+    const res = toggleCompareId(brandId);
+    if (res.limitReached) alert('最多可同时对比 4 家品牌。');
+    syncButtons();
+  });
+
+  favBtn?.addEventListener('click', () => {
+    if (!brandSlug) return;
+    toggleFavoriteBrand(brandSlug);
+    syncButtons();
+  });
+
+  document.getElementById('copyBrandCouponBtn')?.addEventListener('click', async (e) => {
+    const code = (e.currentTarget as HTMLElement).dataset.coupon || '';
+    try {
+      await navigator.clipboard.writeText(code);
+      alert(`已复制优惠码 ${code}`);
+    } catch {
+      prompt('复制优惠码：', code);
+    }
+  });
+</script>

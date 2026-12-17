@@ -1,0 +1,371 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { BRANDS } from '../../data/brands';
+import { PLANS } from '../../data/plans';
+import { calculatePlanCost, formatPrice, formatCostPerGb } from '../../utils/pricing';
+import { SITE } from '../../data/site';
+
+const topSix = BRANDS.slice(0, 6);
+const brandMap = new Map(BRANDS.map((b) => [b.id, b]));
+const under20Monthly = PLANS.filter((p) => p.billingCycle === 'monthly' && p.price <= 20);
+const mid20to30Monthly = PLANS.filter((p) => p.billingCycle === 'monthly' && p.price > 20 && p.price <= 30);
+const annualPlans = PLANS.filter((p) => p.billingCycle === 'annual');
+const onetimePlans = PLANS.filter((p) => p.billingCycle === 'onetime');
+---
+
+<BaseLayout
+  title={`2026–2027机场推荐与选购指南 - ${SITE.name}`}
+  description="从月付预算、流量需求和付款周期出发，比较不同机场的套餐条件与使用成本，帮助您筛选适合的方案。"
+  canonicalPath="/recommend/"
+>
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>机场推荐与选购指南</span></nav>
+
+  <header style="margin-bottom:22px;">
+    <h1 style="margin:0 0 10px;font-size:32px;color:var(--text-primary);font-weight:800;">2026–2027机场推荐与选购指南</h1>
+    <p style="margin:0;font-size:15.5px;line-height:1.8;color:var(--text-body);max-width:880px;">
+      从月付预算、流量需求和付款周期出发，比较不同机场的套餐条件与使用成本。选购机场时，单一入门月费并不能代表长期支出，还需结合流量重置周期、节点倍率、同时在线设备上限以及优惠码续费边界共同评估。
+    </p>
+  </header>
+
+  <div class="rec-sections">
+    <!-- 01 推荐方法与选择说明 -->
+    <section class="panel panel-body" id="rec-method">
+      <h2 class="rec-h2">01｜推荐方法与选择说明</h2>
+      <p class="rec-p">
+        本专题将 30 家收录品牌的公开套餐按「预算档位」「付款周期」「流量额度」「设备限制」与「使用场景」五个维度拆解。日常轻度查询网页和 AI 对话的用户，每月刚性流量通常在 30 GB 至 80 GB 之间，重点应放在月付 15–22 元或百元以内轻享年付；高频办公与多设备家庭用户，则建议优先核查是否支持多端同时在线、是否全节点 1 倍倍率，以及单月 150 GB 以上配额的单位成本。
+      </p>
+      <p class="rec-p">
+        所有预算分级均以套餐页面原价作为基准，不默认把限时或首购优惠折后价当成长期固定开销；凡未公布具体流量额度的套餐，均保持「暂未公布」标记，不参与每GB成本排序。如需根据自身条件快速匹配，可以直接使用<a href="/selector/">套餐选择助手</a>。
+      </p>
+    </section>
+
+    <!-- 02 六家重点机场推荐 (3×2 网格) -->
+    <section id="rec-top6">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+        <h2 class="rec-h2" style="margin:0;">02｜六家重点机场推荐</h2>
+        <a href="/ranking/" class="btn btn-outline btn-sm">查看全部 30 家排行榜 →</a>
+      </div>
+      <div class="top6-grid">
+        {topSix.map((b) => {
+          const entry = PLANS.find((p) => p.brandId === b.id && p.billingCycle === 'monthly' && p.isEntry) ?? PLANS.find((p) => p.brandId === b.id);
+          const quota = entry ? (entry.monthlyQuotaGb ?? entry.totalQuotaGb) : null;
+          return (
+            <article class="panel panel-body top6-card">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <img src={b.iconPath} alt={`${b.name}图标`} width="40" height="40" style="border-radius:10px;" />
+                <div>
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <span class="badge">TOP {String(b.rank).padStart(2, '0')}</span>
+                    {b.lineType !== '未公布' && <span class="badge">{b.lineType}</span>}
+                  </div>
+                  <h3 style="margin:4px 0 0;font-size:18px;"><a href={`/brands/${b.slug}/`} style="color:var(--text-primary);">{b.name}</a></h3>
+                </div>
+              </div>
+              <p class="rec-p" style="margin:0;flex:1;">{b.summary}</p>
+              <div class="top6-meta num-tabular">
+                <span>入门：<strong class="price-text">{entry ? formatPrice(entry.price) : '—'}/月</strong></span>
+                <span>流量：<strong>{quota ? `${quota} GB` : '暂未公布'}</strong></span>
+                <span>优惠码：<strong>{b.couponCode ?? '暂无'}</strong></span>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <a href={`/brands/${b.slug}/`} class="btn btn-outline btn-sm">品牌档案</a>
+                {b.reviewSlug && <a href={`/reviews/${b.reviewSlug}/`} class="btn btn-secondary btn-sm">深度评测</a>}
+                <a href={b.registerUrl} target="_blank" rel="sponsored noopener noreferrer" class="btn btn-primary btn-sm" style="margin-left:auto;">官网入口</a>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+
+    <!-- 03 每月20元以内的机场 -->
+    <section class="panel panel-body" id="rec-under20">
+      <h2 class="rec-h2">03｜每月 20 元以内的机场套餐</h2>
+      <p class="rec-p">
+        原价 20 元/月以内的月付方案适合预算敏感或初试体验的用户。该区间目前共有 {under20Monthly.length} 款在售方案，月流量集中在 100 GB 至 150 GB 之间。需要注意，快狸小狸基础版月付原价为 22 元/月（150 GB），因此按原价规则不列入 20 元以内区间，仅在使用优惠码 `kl888` 符合 8 折条件时参考价为 ¥17.60/月。
+      </p>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>品牌</th><th>套餐名称</th><th>月付原价</th><th>月流量</th><th>每GB成本</th><th>优惠码</th></tr></thead>
+          <tbody>
+            {under20Monthly.slice(0, 10).map((p) => {
+              const b = brandMap.get(p.brandId)!;
+              const c = calculatePlanCost({ price: p.price, billingCycle: p.billingCycle, monthlyQuotaGb: p.monthlyQuotaGb, totalQuotaGb: p.totalQuotaGb, resetsMonthly: p.resetsMonthly, multiplier: p.multiplier });
+              return (
+                <tr>
+                  <td><a href={`/brands/${b.slug}/`} style="font-weight:700;">{b.name}</a></td>
+                  <td>{p.name}</td>
+                  <td class="price-text num-tabular">{formatPrice(p.price)}/月</td>
+                  <td class="num-tabular">{p.monthlyQuotaGb ? `${p.monthlyQuotaGb} GB` : '暂未公布'}</td>
+                  <td class="num-tabular">{formatCostPerGb(c.costPerGb)}</td>
+                  <td>{b.couponCode ?? '暂无'}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 04 每月20–30元的机场 -->
+    <section class="panel panel-body" id="rec-20to30">
+      <h2 class="rec-h2">04｜每月 20–30 元的机场套餐</h2>
+      <p class="rec-p">
+        20–30 元月付档位（共 {mid20to30Monthly.length} 款）是目前兼顾流量空间与专线投入的主力价格带。该区间月流量普遍在 125 GB 至 200 GB 之间，包含快狸小狸基础版（22元/150GB，IEPL 专线且不限设备）、跨界轻云 Lite（23.9元/160GB）、微风乘风（25元/200GB）与飞猫星耀版（25元/150GB，IEPL 专线）等。
+      </p>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>品牌</th><th>套餐名称</th><th>月付原价</th><th>月流量</th><th>每GB成本</th><th>补充说明</th></tr></thead>
+          <tbody>
+            {mid20to30Monthly.slice(0, 8).map((p) => {
+              const b = brandMap.get(p.brandId)!;
+              const c = calculatePlanCost({ price: p.price, billingCycle: p.billingCycle, monthlyQuotaGb: p.monthlyQuotaGb, totalQuotaGb: p.totalQuotaGb, resetsMonthly: p.resetsMonthly, multiplier: p.multiplier });
+              return (
+                <tr>
+                  <td><a href={`/brands/${b.slug}/`} style="font-weight:700;">{b.name}</a></td>
+                  <td>{p.name}</td>
+                  <td class="price-text num-tabular">{formatPrice(p.price)}/月</td>
+                  <td class="num-tabular">{p.monthlyQuotaGb ? `${p.monthlyQuotaGb} GB` : '暂未公布'}</td>
+                  <td class="num-tabular">{formatCostPerGb(c.costPerGb)}</td>
+                  <td style="font-size:12.5px;color:var(--text-muted);">{p.discountNote ?? p.resetNote}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 05 年付机场套餐比较 -->
+    <section class="panel panel-body" id="rec-annual">
+      <h2 class="rec-h2">05｜年付机场套餐比较</h2>
+      <p class="rec-p">
+        如果您每天都有稳定的网页查询、远程办公或 AI 协作需求，且每月流量消耗稳定在 50 GB 至 70 GB 以内，年付轻享方案的月均支出显著低于月付。以 12 个完整刷新周期计算：光年梯 89 元/年折合月均 ¥7.42（每GB约 ¥0.148）、暮光加速 109 元/年折合月均 ¥9.08（每GB约 ¥0.130，IPLC 1倍倍率）、快狸森狸 120 元/年折合月均 ¥10（每GB约 ¥0.152；若适用 kl888 8 折参考价则为 96 元/年，约 ¥8/月）。
+      </p>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>品牌</th><th>年付方案</th><th>首次付款</th><th>折合月均</th><th>每周期流量</th><th>全年估算总流量</th><th>每GB估算</th></tr></thead>
+          <tbody>
+            {annualPlans.map((p) => {
+              const b = brandMap.get(p.brandId)!;
+              const c = calculatePlanCost({ price: p.price, billingCycle: p.billingCycle, monthlyQuotaGb: p.monthlyQuotaGb, totalQuotaGb: p.totalQuotaGb, resetsMonthly: p.resetsMonthly, multiplier: p.multiplier });
+              return (
+                <tr>
+                  <td><a href={`/brands/${b.slug}/`} style="font-weight:700;">{b.name}</a></td>
+                  <td>{p.name}</td>
+                  <td class="price-text num-tabular">{formatPrice(p.price)}/年</td>
+                  <td class="num-tabular">{formatPrice(c.monthlyEquivalent)}/月</td>
+                  <td class="num-tabular">{p.monthlyQuotaGb ? `${p.monthlyQuotaGb} GB` : '暂未公布'}</td>
+                  <td class="num-tabular">{p.monthlyQuotaGb ? `${p.monthlyQuotaGb * 12} GB` : '—'}</td>
+                  <td class="teal-text num-tabular">{formatCostPerGb(c.costPerGb)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 06 一次性不限时流量推荐 -->
+    <section class="panel panel-body" id="rec-onetime">
+      <h2 class="rec-h2">06｜一次性不限时流量推荐</h2>
+      <p class="rec-p">
+        一次性流量包购买后获得固定总额度，不按月清零重置，适合月均用量低于 15–20 GB 的间歇性用户或作为主力机场之外的第二备用保险。购买前务必确认该流量包是否限制有效期以及是否支持后续充值续量。
+      </p>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>品牌</th><th>套餐名称</th><th>一次性支付</th><th>总流量</th><th>每GB成本</th><th>重置与限制</th></tr></thead>
+          <tbody>
+            {onetimePlans.map((p) => {
+              const b = brandMap.get(p.brandId)!;
+              const c = calculatePlanCost({ price: p.price, billingCycle: p.billingCycle, monthlyQuotaGb: p.monthlyQuotaGb, totalQuotaGb: p.totalQuotaGb, resetsMonthly: p.resetsMonthly, multiplier: p.multiplier });
+              return (
+                <tr>
+                  <td><a href={`/brands/${b.slug}/`} style="font-weight:700;">{b.name}</a></td>
+                  <td>{p.name}</td>
+                  <td class="price-text num-tabular">{formatPrice(p.price)}/一次性</td>
+                  <td class="num-tabular">{p.totalQuotaGb ? `${p.totalQuotaGb} GB` : '暂未公布'}</td>
+                  <td class="num-tabular">{formatCostPerGb(c.costPerGb)}</td>
+                  <td style="font-size:12.5px;color:var(--text-muted);">{p.resetNote}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 07–10 场景专题网格 -->
+    <section class="rec-scenarios-grid">
+      <div class="panel panel-body" id="rec-multidevice">
+        <h2 class="rec-h2">07｜多设备使用需求</h2>
+        <p class="rec-p">
+          当同时使用 Windows 笔记本、iPhone、iPad 或软路由时，首先要核查套餐是否限制同时在线设备数量。目前快狸明确标注所有套餐均不限同时在线设备数量；对于其他暂未公布设备上限的品牌，建议下单前先在服务商面板确认，避免多终端同时连接时触发断连。
+        </p>
+      </div>
+      <div class="panel panel-body" id="rec-office">
+        <h2 class="rec-h2">08｜日常办公与 AI 需求</h2>
+        <p class="rec-p">
+          以文档检索、Git 代码同步、ChatGPT/Claude/Gemini 对话为主的办公场景，每日文字与接口流量通常在 0.5–1.5 GB 之间，单月 50–100 GB 即可充裕覆盖。相比高流量，办公用户更应关注节点地区覆盖（如日本、新加坡、美国）与晚高峰低抖动表现。
+        </p>
+      </div>
+      <div class="panel panel-body" id="rec-video">
+        <h2 class="rec-h2">09｜高清影音流量需求</h2>
+        <p class="rec-p">
+          1080P 流媒体每小时约消耗 1.5 GB，4K HDR 视频每小时可达 7 GB 以上。若每周观看 10 小时高清视频并伴随文件下载，单月刚性流量容易突破 200 GB。此时建议选择快狸灵狸（35元/300GB）、天狸（130元/1TB）或暮光加速 40元/240GB 等大容量档位。
+        </p>
+      </div>
+      <div class="panel panel-body" id="rec-backup">
+        <h2 class="rec-h2">10｜备用机场选择思路</h2>
+        <p class="rec-p">
+          对网络连续性要求较高的用户，建议采用「主力月付/年付 + 低门槛一次性流量包」双配置，避免将全部年度预算集中在单一服务商。如快狸狸王 100G（¥99）或灵猫基础 100G（¥100）作为纯应急备用，若全年仅应急消耗，摊销极低且不浪费月租。
+        </p>
+      </div>
+    </section>
+
+    <!-- 11 六家品牌完整参数比较表 -->
+    <section class="panel panel-body" id="rec-matrix">
+      <h2 class="rec-h2">11｜六家重点品牌完整参数比较表</h2>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr><th>排名</th><th>品牌</th><th>月付入门</th><th>年付/一次性备选</th><th>线路标注</th><th>设备限制</th><th>优惠码</th></tr>
+          </thead>
+          <tbody>
+            {topSix.map((b) => {
+              const m = PLANS.find((p) => p.brandId === b.id && p.billingCycle === 'monthly' && p.isEntry);
+              const alt = PLANS.find((p) => p.brandId === b.id && (p.billingCycle === 'annual' || p.billingCycle === 'onetime'));
+              return (
+                <tr>
+                  <td class="num-tabular">TOP {String(b.rank).padStart(2, '0')}</td>
+                  <td><a href={`/brands/${b.slug}/`} style="font-weight:700;">{b.name}</a></td>
+                  <td class="num-tabular">{m ? `${formatPrice(m.price)}/月 (${m.monthlyQuotaGb ? `${m.monthlyQuotaGb} GB` : '流量待确认'})` : '—'}</td>
+                  <td class="num-tabular">{alt ? `${formatPrice(alt.price)}/${alt.billingCycle === 'annual' ? '年' : '一次性'} (${alt.monthlyQuotaGb ?? alt.totalQuotaGb ?? '—'} GB)` : '暂无'}</td>
+                  <td>{b.lineType}</td>
+                  <td>{b.deviceLimit ?? '暂未公布'}</td>
+                  <td>{b.couponCode ?? '暂无'}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 12 真实费用案例 -->
+    <section class="panel panel-body" id="rec-cases">
+      <h2 class="rec-h2">12｜三类典型用户的真实费用算例</h2>
+      <ul style="margin:0;padding-left:20px;line-height:1.95;font-size:15px;">
+        <li><strong>案例 A（轻度 AI 与资料查询，月耗约 35 GB）</strong>：若选月付 22 元 150 GB，实际每GB使用成本为 22 ÷ 35 ≈ ¥0.629/GB，流量利用率仅 23.3%；若改选光年梯 89 元/年（50 GB/月）或暮光加速 109 元/年（70 GB/月），月均支出可降至 ¥7.42–¥9.08，实际每GB成本降至 ¥0.212–¥0.259/GB。</li>
+        <li><strong>案例 B（多端办公与日常影音，月耗约 110 GB）</strong>：刚好处于 100–150 GB 入门月付甜点区。可选光速云 17 元/110 GB（¥0.155/GB）、光年梯 18 元/110 GB（¥0.164/GB）或快狸小狸 22 元/150 GB（¥0.147/GB；kl888 8折参考 ¥17.60/月，不限设备）。</li>
+        <li><strong>案例 C（低频出差备用，月均仅耗 8 GB）</strong>：按月续费 18 元/月全年需 216 元；改买快狸狸王 99 元/100 GB 一次性流量包，按月均 8 GB 估算可使用约 12.5 个月，折合月均仅 ¥7.92，且无月度清零浪费。</li>
+      </ul>
+    </section>
+
+    <!-- 13 新手选购常见问题 -->
+    <section class="panel panel-body" id="rec-faq">
+      <h2 class="rec-h2">13｜新手选购常见问题</h2>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <details class="rec-faq-item" open>
+          <summary>第一次买机场建议直接买年付吗？</summary>
+          <p>不建议一上来直接买年付。更稳妥的做法是先购买 1 个月付入门方案，配合「网络稳定性记录工具」观察一周本地宽带早中晚表现、设备兼容性与节点解锁情况，确认满意后再评估是否转为年付。</p>
+        </details>
+        <details class="rec-faq-item">
+          <summary>为什么两家同样标称 100 GB，实际能用的流量却不一样？</summary>
+          <p>关键在于节点流量倍率。若某家机场主力节点设定为 2 倍倍率，100 GB 标称流量实际仅可传输 50 GB 数据；而全节点 1 倍倍率的套餐则能完整使用 100 GB。</p>
+        </details>
+        <details class="rec-faq-item">
+          <summary>优惠码一定比原价更值得买吗？</summary>
+          <p>不一定。部分优惠码仅限首购第一期有效，续费仍按原价结算；因此判断预算能否长期承受时，必须以原价为基准。</p>
+        </details>
+      </div>
+    </section>
+
+    <!-- 14 & 15 相关专题文章与助手入口 -->
+    <section class="panel panel-body" id="rec-next" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;">
+      <div>
+        <h2 class="rec-h2" style="margin-bottom:8px;">14–15｜深入阅读与快速匹配工具</h2>
+        <ul style="margin:0;padding-left:18px;line-height:1.9;font-size:14px;">
+          <li><a href="/guides/2026-2027-airport-recommendation-guide/">2026–2027机场推荐指南：价格、流量与使用条件（万字专题）</a></li>
+          <li><a href="/guides/high-value-airport-selection-guide/">高性价比机场选择指南：怎样计算真正的使用成本</a></li>
+          <li><a href="/guides/first-purchase-discount-vs-renewal-price/">首购优惠与续费原价的实际差异</a></li>
+          <li><a href="/tools/actual-cost/">实际流量使用成本计算器</a></li>
+        </ul>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <a href="/selector/" class="btn btn-primary">打开套餐选择助手 →</a>
+        <a href="/compare/" class="btn btn-secondary">多品牌自由对比</a>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  .rec-sections {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .rec-h2 {
+    margin: 0 0 12px;
+    font-size: 20px;
+    color: var(--text-primary);
+  }
+  .rec-p {
+    margin: 0 0 12px;
+    font-size: 15px;
+    line-height: 1.8;
+    color: var(--text-body);
+  }
+  .top6-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .top6-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .top6-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--bg-page);
+    font-size: 12.5px;
+  }
+  .rec-scenarios-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .rec-faq-item {
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 12px 16px;
+    background: var(--bg-page);
+  }
+  .rec-faq-item summary {
+    font-weight: 700;
+    cursor: pointer;
+    color: var(--text-primary);
+  }
+  .rec-faq-item p {
+    margin: 8px 0 0;
+    font-size: 14px;
+    line-height: 1.75;
+  }
+  @media (max-width: 1080px) {
+    .top6-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 680px) {
+    .top6-grid,
+    .rec-scenarios-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

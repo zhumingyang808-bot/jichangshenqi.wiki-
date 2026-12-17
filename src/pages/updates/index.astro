@@ -1,0 +1,29 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { UPDATE_LOGS } from '../../data/updates';
+import { SITE } from '../../data/site';
+---
+
+<BaseLayout
+  title={`资料更新记录 - ${SITE.name}`}
+  description="记录机场神器品牌数据库、套餐价格、优惠码与百科内容的真实核查与修订历史。"
+  canonicalPath="/updates/"
+>
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>资料更新</span></nav>
+  <h1 style="margin:0 0 8px;font-size:28px;color:var(--text-primary);">资料更新记录</h1>
+  <p style="margin:0 0 20px;color:var(--text-muted);font-size:14.5px;">仅记录实际完成的建库核查、套餐变更与内容修订。</p>
+
+  <div style="display:flex;flex-direction:column;gap:14px;">
+    {UPDATE_LOGS.map((u) => (
+      <article class="panel panel-body">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+          <span class="badge">{u.type}</span>
+          <span class="num-tabular" style="font-size:13px;color:var(--text-muted);">{u.date}</span>
+        </div>
+        <h2 style="margin:0 0 6px;font-size:18px;color:var(--text-primary);">{u.title}</h2>
+        <p style="margin:0 0 10px;font-size:14px;color:var(--text-body);line-height:1.65;">{u.summary}</p>
+        {u.relatedHref && <a href={u.relatedHref} class="btn btn-outline btn-sm">查看关联页面 →</a>}
+      </article>
+    ))}
+  </div>
+</BaseLayout>

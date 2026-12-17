@@ -1,0 +1,45 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ToolRunner from '../../components/tools/ToolRunner.astro';
+import { TOOLS } from '../../data/tools';
+import { SITE } from '../../data/site';
+
+export function getStaticPaths() {
+  return TOOLS.map((tool) => ({
+    params: { slug: tool.slug },
+    props: { tool },
+  }));
+}
+
+const { tool } = Astro.props;
+---
+
+<BaseLayout
+  title={`${tool.slug === 'brand-compare' ? '多品牌自由对比工具' : tool.title} - ${SITE.name}`}
+  description={tool.description}
+  canonicalPath={`/tools/${tool.slug}/`}
+>
+  <nav class="breadcrumb">
+    <a href="/">首页</a><span>/</span>
+    <a href="/tools/">实用工具箱</a><span>/</span>
+    <span>{tool.title}</span>
+  </nav>
+
+  <div style="max-width:920px;" data-pagefind-body>
+    <div style="margin-bottom:18px;">
+      <span class="badge">{tool.category}</span>
+      <h1 style="margin:8px 0 6px;font-size:28px;color:var(--text-primary);">{tool.title}</h1>
+      <p style="margin:0;color:var(--text-muted);font-size:14.5px;">{tool.description}</p>
+    </div>
+
+    <ToolRunner tool={tool} />
+
+    <section class="panel panel-body" style="margin-top:18px;">
+      <h2 style="margin:0 0 8px;font-size:17px;color:var(--text-primary);">计算公式与使用说明</h2>
+      <p style="margin:0 0 10px;font-size:14px;color:var(--text-body);">{tool.formulaNote}</p>
+      <p style="margin:0;font-size:13.5px;color:var(--text-muted);">
+        相关阅读：<a href={tool.relatedGuidePath}>查看完整算例与解析文章 →</a>
+      </p>
+    </section>
+  </div>
+</BaseLayout>

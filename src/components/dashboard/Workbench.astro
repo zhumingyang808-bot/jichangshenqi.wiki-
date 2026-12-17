@@ -1,0 +1,1318 @@
+---
+import { BRANDS } from '../../data/brands';
+import { PLANS } from '../../data/plans';
+import { UPDATE_LOGS } from '../../data/updates';
+import { buildWorkbenchRows } from '../../utils/filters';
+import { formatPrice, formatCostPerGb } from '../../utils/pricing';
+import Icon from '../common/Icon.astro';
+
+interface Props {
+  mode?: 'home' | 'ranking';
+}
+
+const { mode = 'home' } = Astro.props;
+const isHomeMode = mode === 'home';
+
+const monthlyRows = buildWorkbenchRows(BRANDS, PLANS, 'monthly');
+const annualRows = buildWorkbenchRows(BRANDS, PLANS, 'annual');
+const onetimeRows = buildWorkbenchRows(BRANDS, PLANS, 'onetime');
+
+const maxQuotaMonthly = Math.max(...monthlyRows.map((r) => r.quotaGb ?? 0), 1);
+const maxQuotaAnnual = Math.max(...annualRows.map((r) => r.quotaGb ?? 0), 1);
+const maxQuotaOnetime = Math.max(...onetimeRows.map((r) => r.quotaGb ?? 0), 1);
+
+const clientRowsPayload = {
+  mode,
+  monthly: monthlyRows.map((r) => ({
+    id: r.brand.id,
+    slug: r.brand.slug,
+    name: r.brand.name,
+    rank: r.brand.rank,
+    isTopSix: r.brand.isTopSix,
+    iconPath: r.brand.iconPath,
+    registerUrl: r.brand.registerUrl,
+    couponCode: r.brand.couponCode,
+    lineType: r.brand.lineType,
+    deviceLimit: r.brand.deviceLimit,
+    reviewSlug: r.brand.reviewSlug,
+    planName: r.plan.name,
+    price: r.plan.price,
+    discountPrice: r.plan.discountPrice,
+    quotaGb: r.quotaGb,
+    costPerGb: r.costPerGb,
+    multiplier: r.plan.multiplier,
+    maxQuota: maxQuotaMonthly,
+    cycleLabel: '月',
+    annualPrice: PLANS.find((p) => p.brandId === r.brand.id && p.billingCycle === 'annual')?.price ?? null,
+    cycleType: '月付',
+  })),
+  annual: annualRows.map((r) => ({
+    id: r.brand.id,
+    slug: r.brand.slug,
+    name: r.brand.name,
+    rank: r.brand.rank,
+    isTopSix: r.brand.isTopSix,
+    iconPath: r.brand.iconPath,
+    registerUrl: r.brand.registerUrl,
+    couponCode: r.brand.couponCode,
+    lineType: r.brand.lineType,
+    deviceLimit: r.brand.deviceLimit,
+    reviewSlug: r.brand.reviewSlug,
+    planName: r.plan.name,
+    price: r.plan.price,
+    discountPrice: r.plan.discountPrice,
+    quotaGb: r.quotaGb,
+    costPerGb: r.costPerGb,
+    multiplier: r.plan.multiplier,
+    maxQuota: maxQuotaAnnual,
+    cycleLabel: '年',
+    annualPrice: r.plan.price,
+    cycleType: '年付',
+  })),
+  onetime: onetimeRows.map((r) => ({
+    id: r.brand.id,
+    slug: r.brand.slug,
+    name: r.brand.name,
+    rank: r.brand.rank,
+    isTopSix: r.brand.isTopSix,
+    iconPath: r.brand.iconPath,
+    registerUrl: r.brand.registerUrl,
+    couponCode: r.brand.couponCode,
+    lineType: r.brand.lineType,
+    deviceLimit: r.brand.deviceLimit,
+    reviewSlug: r.brand.reviewSlug,
+    planName: r.plan.name,
+    price: r.plan.price,
+    discountPrice: r.plan.discountPrice,
+    quotaGb: r.quotaGb,
+    costPerGb: r.costPerGb,
+    multiplier: r.plan.multiplier,
+    maxQuota: maxQuotaOnetime,
+    cycleLabel: '一次性',
+    annualPrice: null,
+    cycleType: '一次性',
+  })),
+};
+
+const quickTools = [
+  { label: '费用计算', href: '/tools/plan-cost/', icon: 'calculator' },
+  { label: '实际成本', href: '/tools/actual-cost/', icon: 'sliders' },
+  { label: '带宽换算', href: '/tools/bandwidth-converter/', icon: 'activity' },
+  { label: '下载耗时', href: '/tools/download-time/', icon: 'clock' },
+  { label: '倍率计算', href: '/tools/multiplier/', icon: 'layers' },
+  { label: '选择助手', href: '/selector/', icon: 'check-square' },
+];
+---
+
+<section class="workbench-header">
+  <div class="workbench-title-row">
+    <h1 class="workbench-h1">{isHomeMode ? '机场神器 · 机场查询与套餐对比' : '2026–2027机场推荐排行榜'}</h1>
+    <span class="badge badge-dark num-tabular">{BRANDS.length}家品牌</span>
+  </div>
+  <p class="workbench-subtitle">
+    {isHomeMode
+      ? '查机场、比套餐、选客户端。默认展示重点推荐前六品牌，使用筛选器或预算滑杆可即时检索全部 30 家品牌。'
+      : '完整展示全部收录品牌的月付、年付及一次性入口价格、流量额度、每GB成本与使用条件。'}
+  </p>
+</section>
+
+<section class="workbench-grid" aria-label="机场套餐筛选与对比工作台">
+  <!-- 左侧/中央 70% 排行榜与筛选 -->
+  <div class="workbench-main panel">
+    <div class="filter-toolbar">
+      <div class="cycle-tabs" role="tablist" aria-label="付款周期切换">
+        <button type="button" class="cycle-tab is-active" role="tab" aria-selected="true" data-cycle="monthly">
+          月付
+        </button>
+        <button type="button" class="cycle-tab" role="tab" aria-selected="false" data-cycle="annual">
+          年付
+        </button>
+        <button type="button" class="cycle-tab" role="tab" aria-selected="false" data-cycle="onetime">
+          一次性
+        </button>
+      </div>
+
+      <div class="filter-controls">
+        <select id="filterBudgetRange" class="filter-select" aria-label="预算区间筛选">
+          <option value="all">预算：全部</option>
+          <option value="under10">10元以内</option>
+          <option value="10-20">10–20元</option>
+          <option value="20-30">20–30元</option>
+          <option value="30-50">30–50元</option>
+          <option value="over50">50元以上</option>
+        </select>
+
+        <select id="filterQuotaRange" class="filter-select" aria-label="流量需求筛选">
+          <option value="all">流量：全部</option>
+          <option value="under50">50GB以内</option>
+          <option value="50-100">50–100GB</option>
+          <option value="100-200">100–200GB</option>
+          <option value="200-500">200–500GB</option>
+          <option value="over500">500GB以上</option>
+        </select>
+
+        <select id="filterLineType" class="filter-select" aria-label="线路类型筛选">
+          <option value="all">线路：全部</option>
+          <option value="IEPL专线">IEPL专线</option>
+          <option value="IPLC专线">IPLC专线</option>
+          <option value="企业内网专线">企业内网专线</option>
+          <option value="专线">专线</option>
+        </select>
+
+        <label class="filter-check">
+          <input type="checkbox" id="filter1xOnly" />
+          <span>1倍倍率</span>
+        </label>
+
+        <label class="filter-check">
+          <input type="checkbox" id="filterUnlimitedOnly" />
+          <span>不限设备</span>
+        </label>
+
+        <label class="filter-check">
+          <input type="checkbox" id="filterCouponOnly" />
+          <span>有优惠码</span>
+        </label>
+
+        <button type="button" id="filterResetBtn" class="btn btn-outline btn-sm">重置</button>
+      </div>
+
+      <div class="filter-meta">
+        <span>匹配结果：<strong class="num-tabular" id="workbenchMatchCount">{isHomeMode ? 6 : monthlyRows.length}</strong> 家{isHomeMode ? `（默认展示前 6 家，筛选时覆盖全部 ${monthlyRows.length} 家）` : ''}</span>
+        <span class="filter-meta-hint">按推荐顺序展示，可通过预算、流量和线路条件进一步筛选</span>
+      </div>
+    </div>
+
+    <div class="table-scroll">
+      <table class="data-table workbench-table" id="workbenchTable">
+        <thead>
+          <tr>
+            <th style="width:44px;">选择</th>
+            <th style="width:58px;">排名</th>
+            <th>机场品牌</th>
+            <th>入门价格</th>
+            <th>流量额度</th>
+            <th class="col-bar">流量对比</th>
+            <th>每GB成本</th>
+            <th style="text-align:right;">操作</th>
+          </tr>
+        </thead>
+        <tbody id="workbenchTableBody">
+          {(isHomeMode ? monthlyRows.slice(0, 6) : monthlyRows).map((row) => {
+            const pct = row.quotaGb ? Math.max(8, Math.round((row.quotaGb / maxQuotaMonthly) * 100)) : 0;
+            const isFirst = row.brand.id === 'kuaili';
+            return (
+              <tr data-brand-id={row.brand.id} class={`${row.brand.isTopSix ? 'is-top-six' : ''} ${isFirst ? 'is-rank-one' : ''}`}>
+                <td>
+                  <input
+                    type="checkbox"
+                    class="compare-checkbox"
+                    data-compare-toggle={row.brand.id}
+                    aria-label={`选择${row.brand.name}加入对比`}
+                  />
+                </td>
+                <td class="num-tabular">
+                  <span class={`rank-num ${row.brand.isTopSix ? 'is-top' : ''}`}>
+                    {String(row.brand.rank).padStart(2, '0')}
+                  </span>
+                </td>
+                <td>
+                  <div class="brand-cell">
+                    <img src={row.brand.iconPath} alt={`${row.brand.name}图标`} width="34" height="34" class="brand-icon-img" loading="lazy" />
+                    <div>
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                        <a href={`/brands/${row.brand.slug}/`} class="brand-name-link">{row.brand.name}</a>
+                        {isFirst && <span class="badge-preferred">编辑首选</span>}
+                      </div>
+                      <div class="brand-sub-tags">
+                        {isFirst && <span class="mini-tag">小狸基础版</span>}
+                        {row.brand.lineType !== '未公布' && <span class="mini-tag">{row.brand.lineType}</span>}
+                        {row.brand.couponCode && <span class="mini-tag mini-tag-amber">码:{row.brand.couponCode}</span>}
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                <td class="num-tabular">
+                  <span class="price-text">{formatPrice(row.plan.price)}/月</span>
+                  {isFirst && row.plan.discountPrice && (
+                    <div class="discount-ref">8折参考 ¥{row.plan.discountPrice.toFixed(2)}/月</div>
+                  )}
+                </td>
+                <td class="num-tabular">
+                  {row.quotaGb !== null ? `${row.quotaGb} GB` : <span class="muted-dash">暂未公布</span>}
+                </td>
+                <td class="col-bar">
+                  {row.quotaGb !== null ? (
+                    <div class="quota-bar-track" title={`${row.quotaGb} GB`}>
+                      <div class="quota-bar-fill" style={`width:${pct}%`}></div>
+                    </div>
+                  ) : (
+                    <span class="muted-dash">—</span>
+                  )}
+                </td>
+                <td class="num-tabular">
+                  {row.costPerGb !== null ? formatCostPerGb(row.costPerGb) : <span class="muted-dash">—</span>}
+                </td>
+                <td class="actions-cell">
+                  <a href={`/brands/${row.brand.slug}/`} class="btn btn-outline btn-sm">详情</a>
+                  {row.brand.reviewSlug && (
+                    <a href={`/reviews/${row.brand.reviewSlug}/`} class="btn btn-secondary btn-sm">评测</a>
+                  )}
+                  <a
+                    href={row.brand.registerUrl}
+                    target="_blank"
+                    rel="sponsored noopener noreferrer"
+                    class="btn btn-primary btn-sm"
+                  >
+                    官网
+                  </a>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+    {isHomeMode && (
+      <div class="table-footer-bar" id="homeMoreBar">
+        <span>默认展示前 6 家重点品牌，使用上方筛选器或预算滑杆可检索全部 30 家。</span>
+        <a href="/ranking/" class="btn btn-secondary btn-sm">查看全部 {BRANDS.length} 家完整排行榜 →</a>
+      </div>
+    )}
+  </div>
+
+  <!-- 右侧 30% 固定辅助工作区 -->
+  <aside class="workbench-rail" aria-label="对比与预算辅助栏">
+    <!-- 模块 1: 热门品牌对比 / 已选对比 -->
+    <div class="panel rail-card" id="railCompareCard">
+      <div class="panel-header">
+        <h2 class="rail-title" id="railCompareTitle">热门品牌对比</h2>
+        <button type="button" class="text-btn" id="railCompareClearBtn" hidden>清空选择</button>
+      </div>
+      <div class="panel-body">
+        <div class="compare-metric-tabs" id="compareMetricTabs" hidden>
+          <button type="button" class="cm-tab is-active" data-metric="price">月付价格</button>
+          <button type="button" class="cm-tab" data-metric="quota">月流量</button>
+          <button type="button" class="cm-tab" data-metric="cost">单位成本</button>
+          <button type="button" class="cm-tab" data-metric="annual">年付成本</button>
+          <button type="button" class="cm-tab" data-metric="cycle">支付周期</button>
+          <button type="button" class="cm-tab" data-metric="device">设备条件</button>
+        </div>
+        <div id="railCompareContent"></div>
+        <div id="railCompareNotice" class="compare-notice" hidden></div>
+        <div class="rail-compare-actions" id="railCompareActions"></div>
+      </div>
+    </div>
+
+    <!-- 模块 2: 月付预算 -->
+    <div class="panel rail-card">
+      <div class="panel-header">
+        <h2 class="rail-title" id="budgetCardTitle">月付预算</h2>
+        <button type="button" class="text-btn" id="budgetUnlimitedBtn">不限</button>
+      </div>
+      <div class="panel-body">
+        <div class="budget-input-row">
+          <input
+            type="range"
+            id="budgetSlider"
+            min="10"
+            max="150"
+            step="1"
+            value="150"
+            aria-label="最高可接受预算滑杆"
+          />
+          <div class="budget-num-wrap">
+            <input
+              type="number"
+              id="budgetNumber"
+              min="5"
+              max="1000"
+              placeholder="不限"
+              aria-label="最高预算金额"
+            />
+            <span>元</span>
+          </div>
+        </div>
+        <div class="budget-presets">
+          {[10, 20, 30, 50, 100].map((v) => (
+            <button type="button" class="preset-btn num-tabular" data-budget-preset={v}>{v}元</button>
+          ))}
+        </div>
+      </div>
+    </div>
+
+    <!-- 模块 3: 快捷工具 -->
+    <div class="panel rail-card">
+      <div class="panel-header">
+        <h2 class="rail-title">快捷工具</h2>
+        <a href="/tools/" class="text-link">全部13款 →</a>
+      </div>
+      <div class="panel-body">
+        <div class="quick-tools-grid">
+          {quickTools.map((t) => (
+            <a href={t.href} class="quick-tool-item">
+              <Icon name={t.icon} size={16} />
+              <span>{t.label}</span>
+            </a>
+          ))}
+        </div>
+      </div>
+    </div>
+
+    <!-- 模块 4: 最近更新 -->
+    <div class="panel rail-card">
+      <div class="panel-header">
+        <h2 class="rail-title">最近更新</h2>
+        <a href="/updates/" class="text-link">更新记录 →</a>
+      </div>
+      <div class="panel-body">
+        <ul class="rail-updates">
+          {UPDATE_LOGS.slice(0, 3).map((u) => (
+            <li>
+              <span class="rail-update-date num-tabular">{u.date}</span>
+              <a href={u.relatedHref ?? '/updates/'} class="rail-update-title">{u.title}</a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </aside>
+</section>
+
+<script id="workbenchRowsData" type="application/json" set:html={JSON.stringify(clientRowsPayload)}></script>
+
+<style>
+  .workbench-header {
+    margin-bottom: 18px;
+  }
+
+  .workbench-title-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .workbench-h1 {
+    margin: 0;
+    font-size: 32px;
+    line-height: 1.25;
+    color: var(--text-primary);
+    font-weight: 800;
+  }
+
+  .workbench-subtitle {
+    margin: 6px 0 0;
+    font-size: 14.5px;
+    color: var(--text-muted);
+  }
+
+  .workbench-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--right-rail-width);
+    gap: 22px;
+    align-items: start;
+  }
+
+  .filter-toolbar {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .cycle-tabs {
+    display: inline-flex;
+    background: var(--bg-page);
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid var(--border-subtle);
+    align-self: flex-start;
+  }
+
+  .cycle-tab {
+    padding: 6px 16px;
+    border-radius: 7px;
+    border: none;
+    background: transparent;
+    color: var(--text-body);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .cycle-tab.is-active {
+    background: var(--brand-primary);
+    color: #FFFFFF;
+  }
+
+  .filter-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .filter-select {
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font-size: 13px;
+  }
+
+  .filter-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    color: var(--text-body);
+    padding: 5px 9px;
+    border-radius: 8px;
+    background: var(--bg-page);
+    border: 1px solid var(--border-subtle);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .filter-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    flex-wrap: wrap;
+  }
+
+  :global(tr.is-rank-one) {
+    background: var(--bg-mint-soft);
+  }
+
+  :global(tr.is-rank-one td:first-child) {
+    box-shadow: inset 3px 0 0 var(--brand-primary);
+  }
+
+  :global(.rank-num) {
+    display: inline-block;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+
+  :global(.rank-num.is-top) {
+    color: var(--brand-hover);
+    font-weight: 800;
+  }
+
+  :global(.badge-preferred) {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--brand-primary);
+    color: #FFFFFF;
+  }
+
+  :global(.discount-ref) {
+    font-size: 11.5px;
+    color: var(--brand-hover);
+    margin-top: 2px;
+  }
+
+  .brand-cell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 150px;
+  }
+
+  .brand-icon-img {
+    border-radius: 8px;
+    flex-shrink: 0;
+  }
+
+  .brand-name-link {
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--text-primary);
+  }
+
+  .brand-name-link:hover {
+    color: var(--brand-primary);
+  }
+
+  .brand-sub-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 2px;
+  }
+
+  :global(.mini-tag) {
+    font-size: 11px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--bg-page);
+    color: var(--text-muted);
+    border: 1px solid var(--border-subtle);
+  }
+
+  :global(.mini-tag-amber) {
+    background: var(--notice-bg);
+    color: var(--price-amber);
+    border-color: var(--notice-border);
+  }
+
+  .muted-dash {
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  :global(.quota-bar-track) {
+    width: 100px;
+    height: 8px;
+    border-radius: 999px;
+    background: #E2EEEC;
+    overflow: hidden;
+  }
+
+  :global(.quota-bar-fill) {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--brand-primary);
+    transition: width 0.25s ease;
+  }
+
+  .actions-cell {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .actions-cell .btn {
+    margin-left: 4px;
+  }
+
+  /* Right Sticky Rail */
+  .workbench-rail {
+    position: sticky;
+    top: calc(var(--topbar-height) + 16px);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .rail-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .text-btn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 12.5px;
+    cursor: pointer;
+    padding: 2px 4px;
+  }
+
+  .text-btn:hover {
+    color: var(--brand-primary);
+  }
+
+  .text-link {
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+
+  .table-footer-bar {
+    padding: 12px 20px;
+    border-top: 1px solid var(--border-subtle);
+    background: #FAFDFC;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .compare-metric-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    background: var(--bg-page);
+    padding: 3px;
+    border-radius: 8px;
+    margin-bottom: 10px;
+  }
+
+  .cm-tab {
+    border: none;
+    background: transparent;
+    padding: 4px 6px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .cm-tab.is-active {
+    background: var(--bg-surface);
+    color: var(--brand-hover);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  }
+
+  .rail-compare-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .compare-notice {
+    margin-top: 10px;
+    font-size: 12px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: var(--notice-bg);
+    color: #8C560A;
+    border: 1px solid var(--notice-border);
+  }
+
+  :global(.rail-compare-item) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 0;
+    border-bottom: 1px solid #EDF3F1;
+    font-size: 13px;
+  }
+
+  :global(.rail-compare-item:last-child) {
+    border-bottom: none;
+  }
+
+  :global(.rail-compare-bars) {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border-subtle);
+    font-size: 12px;
+  }
+
+  :global(.mini-bar-row) {
+    display: grid;
+    grid-template-columns: 64px 1fr 68px;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  :global(.mini-bar-track) {
+    height: 6px;
+    border-radius: 999px;
+    background: #E2EEEC;
+    overflow: hidden;
+  }
+
+  :global(.mini-bar-fill) {
+    height: 100%;
+    background: var(--brand-primary);
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+
+  .budget-input-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  #budgetSlider {
+    flex: 1;
+    accent-color: var(--brand-primary);
+  }
+
+  .budget-num-wrap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    padding: 4px 8px;
+    background: var(--bg-page);
+    font-size: 13px;
+  }
+
+  #budgetNumber {
+    width: 54px;
+    border: none;
+    background: transparent;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-primary);
+    text-align: right;
+  }
+
+  #budgetNumber:focus {
+    outline: none;
+  }
+
+  .budget-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .preset-btn {
+    padding: 4px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-page);
+    color: var(--text-body);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .preset-btn.is-active,
+  .preset-btn:hover {
+    background: var(--bg-mint-soft);
+    border-color: var(--brand-primary);
+    color: var(--brand-hover);
+  }
+
+  .quick-tools-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .quick-tool-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 10px;
+    border-radius: 9px;
+    background: var(--bg-page);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .quick-tool-item:hover {
+    background: var(--bg-mint-soft);
+    border-color: var(--brand-primary);
+    color: var(--brand-hover);
+  }
+
+  .rail-updates {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .rail-updates li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .rail-update-date {
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+
+  .rail-update-title {
+    font-size: 13px;
+    color: var(--text-primary);
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  @media (max-width: 1200px) {
+    .workbench-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .workbench-main,
+    .workbench-rail {
+      min-width: 0;
+    }
+    .workbench-rail {
+      position: static;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 768px) {
+    .workbench-h1 {
+      font-size: 26px;
+    }
+    .col-bar {
+      display: none;
+    }
+    .workbench-rail {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
+
+<script>
+  import {
+    getSavedCompareIds,
+    saveCompareIds,
+    toggleCompareId,
+    clearCompareIds,
+    DEFAULT_SAMPLE_COMPARE_IDS,
+  } from '../../utils/comparison';
+
+  interface ClientRow {
+    id: string;
+    slug: string;
+    name: string;
+    rank: number;
+    isTopSix: boolean;
+    iconPath: string;
+    registerUrl: string;
+    couponCode: string | null;
+    lineType: string;
+    deviceLimit: string | null;
+    reviewSlug: string | null;
+    planName: string;
+    price: number;
+    discountPrice: number | null;
+    quotaGb: number | null;
+    costPerGb: number | null;
+    multiplier: number | null;
+    maxQuota: number;
+    cycleLabel: string;
+    annualPrice: number | null;
+    cycleType: string;
+  }
+
+  const dataEl = document.getElementById('workbenchRowsData');
+  const parsedPayload = dataEl ? JSON.parse(dataEl.textContent || '{}') : {};
+  const wbMode: 'home' | 'ranking' = parsedPayload.mode === 'ranking' ? 'ranking' : 'home';
+  const allRows: Record<'monthly' | 'annual' | 'onetime', ClientRow[]> = {
+    monthly: parsedPayload.monthly || [],
+    annual: parsedPayload.annual || [],
+    onetime: parsedPayload.onetime || [],
+  };
+
+  let activeCycle: 'monthly' | 'annual' | 'onetime' = 'monthly';
+  let budgetMax: number | null = null;
+  let compareMetric: 'price' | 'quota' | 'cost' | 'annual' | 'cycle' | 'device' = 'price';
+
+  const tbody = document.getElementById('workbenchTableBody');
+  const matchCountEl = document.getElementById('workbenchMatchCount');
+  const budgetRangeEl = document.getElementById('filterBudgetRange') as HTMLSelectElement | null;
+  const quotaRangeEl = document.getElementById('filterQuotaRange') as HTMLSelectElement | null;
+  const lineTypeEl = document.getElementById('filterLineType') as HTMLSelectElement | null;
+  const only1xEl = document.getElementById('filter1xOnly') as HTMLInputElement | null;
+  const unlimitedEl = document.getElementById('filterUnlimitedOnly') as HTMLInputElement | null;
+  const couponOnlyEl = document.getElementById('filterCouponOnly') as HTMLInputElement | null;
+  const resetBtn = document.getElementById('filterResetBtn');
+
+  const budgetSlider = document.getElementById('budgetSlider') as HTMLInputElement | null;
+  const budgetNumber = document.getElementById('budgetNumber') as HTMLInputElement | null;
+  const budgetUnlimitedBtn = document.getElementById('budgetUnlimitedBtn');
+  const budgetCardTitle = document.getElementById('budgetCardTitle');
+
+  function formatMoney(v: number): string {
+    return Number.isInteger(v) ? `¥${v}` : `¥${v.toFixed(2).replace(/\.?0+$/, '')}`;
+  }
+
+  function applyFilters() {
+    const rows = allRows[activeCycle] || [];
+    const bRange = budgetRangeEl?.value || 'all';
+    const qRange = quotaRangeEl?.value || 'all';
+    const lType = lineTypeEl?.value || 'all';
+    const only1x = Boolean(only1xEl?.checked);
+    const unlimited = Boolean(unlimitedEl?.checked);
+    const hasCoupon = Boolean(couponOnlyEl?.checked);
+
+    const filtered = rows.filter((r) => {
+      if (budgetMax !== null && r.price > budgetMax) return false;
+      if (bRange === 'under10' && !(r.price <= 10)) return false;
+      if (bRange === '10-20' && !(r.price > 10 && r.price <= 20)) return false;
+      if (bRange === '20-30' && !(r.price > 20 && r.price <= 30)) return false;
+      if (bRange === '30-50' && !(r.price > 30 && r.price <= 50)) return false;
+      if (bRange === 'over50' && !(r.price > 50)) return false;
+
+      if (qRange !== 'all') {
+        if (r.quotaGb === null) return false;
+        if (qRange === 'under50' && !(r.quotaGb <= 50)) return false;
+        if (qRange === '50-100' && !(r.quotaGb >= 50 && r.quotaGb <= 100)) return false;
+        if (qRange === '100-200' && !(r.quotaGb > 100 && r.quotaGb <= 200)) return false;
+        if (qRange === '200-500' && !(r.quotaGb > 200 && r.quotaGb <= 500)) return false;
+        if (qRange === 'over500' && !(r.quotaGb > 500)) return false;
+      }
+
+      if (lType !== 'all' && r.lineType !== lType) return false;
+      if (only1x && r.multiplier !== 1) return false;
+      if (unlimited && r.deviceLimit !== '不限设备') return false;
+      if (hasCoupon && !r.couponCode) return false;
+      return true;
+    });
+
+    const hasActiveFilter =
+      activeCycle !== 'monthly' ||
+      budgetMax !== null ||
+      bRange !== 'all' ||
+      qRange !== 'all' ||
+      lType !== 'all' ||
+      only1x ||
+      unlimited ||
+      hasCoupon;
+
+    const visibleRows =
+      wbMode === 'home' && !hasActiveFilter ? filtered.slice(0, 6) : filtered;
+
+    const homeMoreBar = document.getElementById('homeMoreBar');
+    if (homeMoreBar) {
+      homeMoreBar.style.display = wbMode === 'home' && !hasActiveFilter ? 'flex' : 'none';
+    }
+
+    if (matchCountEl) matchCountEl.textContent = String(visibleRows.length);
+    if (!tbody) return;
+
+    const selectedIds = getSavedCompareIds();
+
+    if (visibleRows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:28px;color:var(--text-muted);">当前筛选条件下暂无匹配套餐，请放宽预算或重置筛选条件。</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = visibleRows
+      .map((r) => {
+        const pct = r.quotaGb ? Math.max(8, Math.round((r.quotaGb / r.maxQuota) * 100)) : 0;
+        const checked = selectedIds.includes(r.id) ? 'checked' : '';
+        const isFirst = r.id === 'kuaili';
+        const rankText = String(r.rank).padStart(2, '0');
+        return `<tr data-brand-id="${r.id}" class="${r.isTopSix ? 'is-top-six' : ''} ${isFirst ? 'is-rank-one' : ''}">
+          <td><input type="checkbox" class="compare-checkbox" data-compare-toggle="${r.id}" aria-label="选择${r.name}加入对比" ${checked} /></td>
+          <td class="num-tabular"><span class="rank-num ${r.isTopSix ? 'is-top' : ''}">${rankText}</span></td>
+          <td>
+            <div class="brand-cell">
+              <img src="${r.iconPath}" alt="${r.name}图标" width="34" height="34" class="brand-icon-img" loading="lazy" />
+              <div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <a href="/brands/${r.slug}/" class="brand-name-link">${r.name}</a>
+                  ${isFirst ? '<span class="badge-preferred">编辑首选</span>' : ''}
+                </div>
+                <div class="brand-sub-tags">
+                  ${isFirst ? '<span class="mini-tag">小狸基础版</span>' : ''}
+                  ${r.lineType !== '未公布' ? `<span class="mini-tag">${r.lineType}</span>` : ''}
+                  ${r.couponCode ? `<span class="mini-tag mini-tag-amber">码:${r.couponCode}</span>` : ''}
+                </div>
+              </div>
+            </div>
+          </td>
+          <td class="num-tabular">
+            <span class="price-text">${formatMoney(r.price)}/${r.cycleLabel}</span>
+            ${isFirst && r.discountPrice ? `<div class="discount-ref">8折参考 ¥${r.discountPrice.toFixed(2)}/${r.cycleLabel}</div>` : ''}
+          </td>
+          <td class="num-tabular">${r.quotaGb !== null ? `${r.quotaGb} GB` : '<span class="muted-dash">暂未公布</span>'}</td>
+          <td class="col-bar">${r.quotaGb !== null ? `<div class="quota-bar-track"><div class="quota-bar-fill" style="width:${pct}%"></div></div>` : '<span class="muted-dash">—</span>'}</td>
+          <td class="num-tabular">${r.costPerGb !== null ? `¥${r.costPerGb.toFixed(3)}/GB` : '<span class="muted-dash">—</span>'}</td>
+          <td class="actions-cell">
+            <a href="/brands/${r.slug}/" class="btn btn-outline btn-sm">详情</a>
+            ${r.reviewSlug ? `<a href="/reviews/${r.reviewSlug}/" class="btn btn-secondary btn-sm">评测</a>` : ''}
+            <a href="${r.registerUrl}" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-primary btn-sm">官网</a>
+          </td>
+        </tr>`;
+      })
+      .join('');
+  }
+
+  function renderRailCompare() {
+    const selectedIds = getSavedCompareIds();
+    const isEmpty = selectedIds.length === 0;
+    const titleEl = document.getElementById('railCompareTitle');
+    const clearBtn = document.getElementById('railCompareClearBtn');
+    const metricTabs = document.getElementById('compareMetricTabs');
+    const content = document.getElementById('railCompareContent');
+    const notice = document.getElementById('railCompareNotice');
+    const actions = document.getElementById('railCompareActions');
+    if (!content || !actions) return;
+
+    const monthlyMap = new Map(allRows.monthly.map((r) => [r.id, r]));
+
+    if (isEmpty) {
+      if (titleEl) titleEl.textContent = '热门品牌对比';
+      if (clearBtn) clearBtn.hidden = true;
+      if (metricTabs) metricTabs.hidden = true;
+      if (notice) notice.hidden = true;
+
+      const sampleItems = DEFAULT_SAMPLE_COMPARE_IDS
+        .map((id) => monthlyMap.get(id))
+        .filter((x): x is ClientRow => Boolean(x));
+
+      content.innerHTML = `<div style="font-size:12.5px;color:var(--text-muted);margin-bottom:8px;">推荐比较组合：点击下方按钮一键选中，或在左侧列表自由勾选 2–4 家品牌。</div>` +
+        sampleItems
+          .map(
+            (item) => `<div class="rail-compare-item">
+              <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                <img src="${item.iconPath}" alt="" width="24" height="24" style="border-radius:6px;" />
+                <a href="/brands/${item.slug}/" style="font-weight:700;color:var(--text-primary);">${item.name}</a>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="price-text num-tabular">${formatMoney(item.price)}/月</span>
+                <span class="num-tabular" style="color:var(--text-muted);">${item.quotaGb ? `${item.quotaGb} GB` : '暂未公布'}</span>
+              </div>
+            </div>`
+          )
+          .join('');
+
+      actions.innerHTML = `<button type="button" class="btn btn-primary" id="usePresetCompareBtn" style="flex:1;">使用这组对比</button>
+        <a href="/compare/" class="btn btn-outline btn-sm">对比页</a>`;
+
+      document.getElementById('usePresetCompareBtn')?.addEventListener('click', () => {
+        saveCompareIds(DEFAULT_SAMPLE_COMPARE_IDS);
+        renderRailCompare();
+      });
+    } else {
+      if (titleEl) titleEl.innerHTML = `已选对比 <span class="badge num-tabular">${selectedIds.length}/4</span>`;
+      if (clearBtn) clearBtn.hidden = false;
+      if (metricTabs) metricTabs.hidden = false;
+
+      const items = selectedIds.map((id) => monthlyMap.get(id)).filter((x): x is ClientRow => Boolean(x));
+
+      content.innerHTML = items
+        .map(
+          (item) => `<div class="rail-compare-item">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+              <img src="${item.iconPath}" alt="" width="24" height="24" style="border-radius:6px;" />
+              <a href="/brands/${item.slug}/" style="font-weight:700;color:var(--text-primary);">${item.name}</a>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="price-text num-tabular">${formatMoney(item.price)}/月</span>
+              <span class="num-tabular" style="color:var(--text-muted);">${item.quotaGb ? `${item.quotaGb} GB` : '暂未公布'}</span>
+              <button type="button" class="text-btn" data-remove-compare="${item.id}" aria-label="移除${item.name}">✕</button>
+            </div>
+          </div>`
+        )
+        .join('');
+
+      if (items.length >= 2) {
+        const maxVal =
+          compareMetric === 'price'
+            ? Math.max(...items.map((i) => i.price), 1)
+            : compareMetric === 'quota'
+              ? Math.max(...items.map((i) => i.quotaGb ?? 0), 1)
+              : compareMetric === 'cost'
+                ? Math.max(...items.map((i) => i.costPerGb ?? 0), 0.001)
+                : compareMetric === 'annual'
+                  ? Math.max(...items.map((i) => i.annualPrice ?? i.price * 12), 1)
+                  : 1;
+
+        content.innerHTML += `<div class="rail-compare-bars">
+          ${items
+            .map((i) => {
+              let valText = '—';
+              let w = 0;
+              let barColor = 'var(--brand-primary)';
+              if (compareMetric === 'price') {
+                valText = `${formatMoney(i.price)}/月`;
+                w = Math.round((i.price / maxVal) * 100);
+                barColor = 'var(--price-amber)';
+              } else if (compareMetric === 'quota') {
+                valText = i.quotaGb !== null ? `${i.quotaGb} GB` : '暂未公布';
+                w = i.quotaGb ? Math.round((i.quotaGb / maxVal) * 100) : 0;
+              } else if (compareMetric === 'cost') {
+                valText = i.costPerGb !== null ? `¥${i.costPerGb.toFixed(3)}` : '—';
+                w = i.costPerGb ? Math.round((i.costPerGb / maxVal) * 100) : 0;
+              } else if (compareMetric === 'annual') {
+                const ann = i.annualPrice ?? i.price * 12;
+                valText = i.annualPrice ? `¥${ann}/年` : `约¥${Math.round(ann)}`;
+                w = Math.round((ann / maxVal) * 100);
+                barColor = 'var(--price-amber)';
+              } else if (compareMetric === 'cycle') {
+                valText = i.annualPrice ? '月付/年付' : i.cycleType;
+                w = i.annualPrice ? 100 : 55;
+              } else {
+                valText = i.deviceLimit ?? '暂未公布';
+                w = i.deviceLimit === '不限设备' ? 100 : 0;
+              }
+              return `<div class="mini-bar-row">
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${i.name}</span>
+                <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${w}%;background:${barColor};"></div></div>
+                <span class="num-tabular" style="text-align:right;">${valText}</span>
+              </div>`;
+            })
+            .join('')}
+        </div>`;
+      }
+
+      if (notice) {
+        if (items.length < 2) {
+          notice.hidden = false;
+          notice.textContent = '请至少再选择 1 家品牌进行对比（支持 2–4 家）。';
+        } else {
+          notice.hidden = true;
+        }
+      }
+
+      actions.innerHTML = `<a href="/compare/?ids=${selectedIds.join(',')}" class="btn btn-primary" style="flex:1;">进入详细对比</a>
+        <button type="button" class="btn btn-outline btn-sm" id="railCopyCompareBtn" title="复制对比链接">复制链接</button>`;
+
+      document.getElementById('railCopyCompareBtn')?.addEventListener('click', async () => {
+        const url = `${window.location.origin}/compare/?ids=${selectedIds.join(',')}`;
+        try {
+          await navigator.clipboard.writeText(url);
+          alert('已复制对比页面链接');
+        } catch {
+          prompt('复制以下对比链接：', url);
+        }
+      });
+    }
+
+    document.querySelectorAll<HTMLInputElement>('[data-compare-toggle]').forEach((cb) => {
+      const id = cb.dataset.compareToggle;
+      cb.checked = Boolean(id && selectedIds.includes(id));
+    });
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.cm-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const m = btn.dataset.metric as 'price' | 'quota' | 'cost' | 'annual' | 'cycle' | 'device';
+      if (!m) return;
+      compareMetric = m;
+      document.querySelectorAll('.cm-tab').forEach((t) => t.classList.toggle('is-active', t === btn));
+      renderRailCompare();
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('.cycle-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const cycle = btn.dataset.cycle as 'monthly' | 'annual' | 'onetime';
+      if (!cycle) return;
+      activeCycle = cycle;
+      if (budgetCardTitle) {
+        budgetCardTitle.textContent =
+          cycle === 'monthly' ? '月付预算' : cycle === 'annual' ? '年付总预算' : '一次性总预算';
+      }
+      if (budgetSlider) {
+        budgetSlider.max = cycle === 'monthly' ? '150' : '450';
+      }
+      document.querySelectorAll('.cycle-tab').forEach((t) => {
+        t.classList.toggle('is-active', t === btn);
+        t.setAttribute('aria-selected', t === btn ? 'true' : 'false');
+      });
+      applyFilters();
+    });
+  });
+
+  [budgetRangeEl, quotaRangeEl, lineTypeEl, only1xEl, unlimitedEl, couponOnlyEl].forEach((el) => {
+    el?.addEventListener('change', applyFilters);
+  });
+
+  resetBtn?.addEventListener('click', () => {
+    if (budgetRangeEl) budgetRangeEl.value = 'all';
+    if (quotaRangeEl) quotaRangeEl.value = 'all';
+    if (lineTypeEl) lineTypeEl.value = 'all';
+    if (only1xEl) only1xEl.checked = false;
+    if (unlimitedEl) unlimitedEl.checked = false;
+    if (couponOnlyEl) couponOnlyEl.checked = false;
+    budgetMax = null;
+    if (budgetSlider) budgetSlider.value = budgetSlider.max || '150';
+    if (budgetNumber) budgetNumber.value = '';
+    document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('is-active'));
+    applyFilters();
+  });
+
+  budgetSlider?.addEventListener('input', () => {
+    const val = Number(budgetSlider.value);
+    budgetMax = val;
+    if (budgetNumber) budgetNumber.value = String(val);
+    document.querySelectorAll('.preset-btn').forEach((b) => {
+      b.classList.toggle('is-active', Number((b as HTMLElement).dataset.budgetPreset) === val);
+    });
+    applyFilters();
+  });
+
+  budgetNumber?.addEventListener('input', () => {
+    const raw = budgetNumber.value.trim();
+    if (!raw) {
+      budgetMax = null;
+    } else {
+      const val = Number(raw);
+      if (Number.isFinite(val) && val > 0) {
+        budgetMax = val;
+        if (budgetSlider && val <= Number(budgetSlider.max || 150)) budgetSlider.value = String(val);
+      }
+    }
+    applyFilters();
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-budget-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const val = Number(btn.dataset.budgetPreset);
+      budgetMax = val;
+      if (budgetSlider) budgetSlider.value = String(Math.min(val, Number(budgetSlider.max || 150)));
+      if (budgetNumber) budgetNumber.value = String(val);
+      document.querySelectorAll('.preset-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
+      applyFilters();
+    });
+  });
+
+  budgetUnlimitedBtn?.addEventListener('click', () => {
+    budgetMax = null;
+    if (budgetSlider) budgetSlider.value = budgetSlider.max || '150';
+    if (budgetNumber) budgetNumber.value = '';
+    document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('is-active'));
+    applyFilters();
+  });
+
+  tbody?.addEventListener('change', (e) => {
+    const target = e.target as HTMLInputElement;
+    if (!target.matches('[data-compare-toggle]')) return;
+    const id = target.dataset.compareToggle;
+    if (!id) return;
+    const res = toggleCompareId(id);
+    if (res.limitReached) {
+      target.checked = false;
+      const notice = document.getElementById('railCompareNotice');
+      if (notice) {
+        notice.hidden = false;
+        notice.textContent = '最多支持同时对比 4 家品牌，请先移除一家后再添加。';
+      }
+    }
+    renderRailCompare();
+  });
+
+  document.getElementById('railCompareContent')?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-remove-compare]');
+    if (!btn) return;
+    const id = btn.dataset.removeCompare;
+    if (id) {
+      toggleCompareId(id);
+      renderRailCompare();
+    }
+  });
+
+  document.getElementById('railCompareClearBtn')?.addEventListener('click', () => {
+    clearCompareIds();
+    renderRailCompare();
+  });
+
+  window.addEventListener('jcsq:compare-changed', renderRailCompare);
+  renderRailCompare();
+</script>

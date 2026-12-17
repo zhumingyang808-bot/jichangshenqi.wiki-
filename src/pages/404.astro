@@ -1,0 +1,25 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../data/site';
+---
+
+<BaseLayout
+  title={`页面未找到 (404) - ${SITE.name}`}
+  description="您访问的页面不存在或已调整，请返回机场神器首页工作台或使用全站搜索。"
+  canonicalPath="/404.html"
+  noindex={true}
+>
+  <div class="panel panel-body" style="max-width:640px;margin:24px auto;text-align:center;padding:40px 24px;">
+    <div class="badge badge-amber" style="margin-bottom:12px;">404 Not Found</div>
+    <h1 style="margin:0 0 10px;font-size:28px;color:var(--text-primary);">页面未找到</h1>
+    <p style="margin:0 0 20px;color:var(--text-muted);font-size:14.5px;">
+      您访问的地址不存在或已被移除。可以从以下入口继续查询品牌、套餐或百科文章：
+    </p>
+    <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;">
+      <a href="/" class="btn btn-primary">返回首页工作台</a>
+      <a href="/brands/" class="btn btn-secondary">品牌数据库</a>
+      <a href="/tools/" class="btn btn-outline">实用工具箱</a>
+      <a href="/search/" class="btn btn-outline">全站搜索</a>
+    </div>
+  </div>
+</BaseLayout>

@@ -1,0 +1,118 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+import { SITE } from '../../data/site';
+
+const allTerms = (await getCollection('dictionary')).sort((a, b) => a.data.order - b.data.order);
+const groups = [
+  '线路与网络架构',
+  '协议与客户端',
+  '传输层与安全协议',
+  'IP与网络基础',
+  '网络质量与带宽指标',
+  '性能与计费',
+] as const;
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'DefinedTermSet',
+  name: '机场神器网络术语词典',
+  description: `收录 ${allTerms.length} 个跨境网络、传输协议、IP 属性、网络质量与套餐计费专业词条。`,
+  url: `${SITE.url}/dictionary/`,
+  hasDefinedTerm: allTerms.map((t) => ({
+    '@type': 'DefinedTerm',
+    name: t.data.zhName,
+    alternateName: t.data.enName,
+    url: `${SITE.url}/dictionary/${t.slug}/`,
+  })),
+};
+---
+
+<BaseLayout
+  title={`网络术语词典（共${allTerms.length}词条） - ${SITE.name}`}
+  description="系统整理 IEPL、IPLC、BGP、TCP、UDP、QUIC、TLS、VLESS、Mihomo、住宅IP、流量倍率等 60 个网络技术与套餐参数词条。"
+  canonicalPath="/dictionary/"
+  jsonLd={jsonLd}
+>
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>网络术语词典</span></nav>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
+    <div>
+      <h1 style="margin:0;font-size:28px;color:var(--text-primary);">网络术语词典（{allTerms.length}个词条）</h1>
+      <p style="margin:6px 0 0;color:var(--text-muted);font-size:14.5px;">
+        覆盖线路架构、代理协议、传输层安全、IP 属性、网络质量与性能计费六大分类，点击词条查看原理、区别与参考来源。
+      </p>
+    </div>
+    <input
+      type="search"
+      id="dictSearchInput"
+      placeholder="筛选术语中英文名称..."
+      style="height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--bg-surface);width:260px;"
+    />
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:24px;" id="dictGroupsRoot">
+    {groups.map((groupName) => {
+      const items = allTerms.filter((t) => t.data.group === groupName);
+      if (items.length === 0) return null;
+      return (
+        <section class="dict-group-section">
+          <h2 style="margin:0 0 12px;font-size:20px;color:var(--text-primary);display:flex;align-items:center;gap:8px;">
+            <span>{groupName}</span>
+            <span class="badge num-tabular">{items.length}</span>
+          </h2>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;">
+            {items.map((t) => (
+              <a
+                href={`/dictionary/${t.slug}/`}
+                class="panel panel-body dict-card"
+                data-dict-search={`${t.data.zhName} ${t.data.enName} ${t.data.oneLiner} ${t.data.group}`}
+              >
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                  <span class="badge">{t.data.group}</span>
+                  <span class="num-tabular" style="font-size:12px;color:var(--text-muted);font-weight:700;">
+                    #{String(t.data.order).padStart(2, '0')}
+                  </span>
+                </div>
+                <h3 style="margin:0 0 4px;font-size:17px;color:var(--text-primary);">{t.data.zhName}</h3>
+                <div style="font-size:12px;color:var(--brand-hover);margin-bottom:8px;font-family:var(--font-mono);">{t.data.enName}</div>
+                <p style="margin:0;font-size:13.5px;color:var(--text-body);line-height:1.6;">{t.data.oneLiner}</p>
+              </a>
+            ))}
+          </div>
+        </section>
+      );
+    })}
+  </div>
+</BaseLayout>
+
+<style>
+  .dict-card {
+    display: flex;
+    flex-direction: column;
+    text-decoration: none;
+  }
+  .dict-card:hover {
+    border-color: var(--brand-primary);
+  }
+</style>
+
+<script>
+  const input = document.getElementById('dictSearchInput') as HTMLInputElement | null;
+  const cards = Array.from(document.querySelectorAll<HTMLElement>('.dict-card'));
+  const sections = Array.from(document.querySelectorAll<HTMLElement>('.dict-group-section'));
+
+  input?.addEventListener('input', () => {
+    const q = input.value.trim().toLowerCase();
+    cards.forEach((c) => {
+      const hay = (c.dataset.dictSearch || '').toLowerCase();
+      c.style.display = !q || hay.includes(q) ? '' : 'none';
+    });
+    sections.forEach((s) => {
+      const visible = Array.from(s.querySelectorAll<HTMLElement>('.dict-card')).some(
+        (c) => c.style.display !== 'none'
+      );
+      s.style.display = visible ? '' : 'none';
+    });
+  });
+</script>

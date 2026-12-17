@@ -1,0 +1,108 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { BRANDS } from '../../data/brands';
+import { PLANS } from '../../data/plans';
+import { calculatePlanCost, formatPrice, formatCostPerGb } from '../../utils/pricing';
+import { SITE } from '../../data/site';
+
+const brandMap = new Map(BRANDS.map((b) => [b.id, b]));
+const under20 = PLANS.filter((p) => p.billingCycle === 'monthly' && p.price <= 20);
+const between20and30 = PLANS.filter((p) => p.billingCycle === 'monthly' && p.price > 20 && p.price <= 30);
+const annualPlans = PLANS.filter((p) => p.billingCycle === 'annual');
+---
+
+<BaseLayout
+  title={`按预算选择机场套餐 - ${SITE.name}`}
+  description="按20元以内月付、20-30元月付及百元档年付预算分类筛选机场套餐。"
+  canonicalPath="/budget/"
+>
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>按预算选择</span></nav>
+  <h1 style="margin:0 0 8px;font-size:28px;color:var(--text-primary);">按预算选择机场</h1>
+  <p style="margin:0 0 20px;color:var(--text-muted);font-size:14.5px;">
+    严格按原价划分预算区间（快狸小狸月付原价22元归入20–30元档，使用kl888折后17.60元另行标注）。若不确定当前预算是否合适，可配合<a href="/tools/actual-cost/">实际流量使用成本计算器</a>核对利用率。
+  </p>
+
+  <section class="panel panel-body" style="margin-bottom:20px;">
+    <h2 style="margin:0 0 10px;font-size:18px;">三档预算定位与常见误区</h2>
+    <ul style="margin:0;padding-left:18px;line-height:1.9;font-size:14px;">
+      <li><strong>20 元以内月付</strong>：适合轻量办公与控制月支出，月流量多在 100–150 GB；其中逐光云 15 元/150 GB、光速云 17 元/110 GB、极连云 18 元/100 GB、光年梯 18 元/110 GB 均属原价 20 元内门槛。</li>
+      <li><strong>20–30 元月付</strong>：覆盖 125–200 GB 主流容量，包含快狸小狸 22 元/150 GB（不限设备、IEPL 专线）及微风乘风 25 元/200 GB 等方案。</li>
+      <li><strong>百元档年付</strong>：适合每月刚性需求在 50–70 GB 的长期用户，折合月均 ¥7.42–¥10，但建议先用月付验证本地兼容性后再切换年付。</li>
+    </ul>
+  </section>
+
+  <section class="panel" id="under-20" style="margin-bottom:20px;">
+    <div class="panel-header"><h2 style="margin:0;font-size:18px;">20元以内月付方案（{under20.length}款）</h2></div>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead><tr><th>品牌</th><th>套餐</th><th>月付原价</th><th>月流量</th><th>每GB成本</th><th>详情</th></tr></thead>
+        <tbody>
+          {under20.map((p) => {
+            const b = brandMap.get(p.brandId)!;
+            const cost = calculatePlanCost({ price: p.price, billingCycle: p.billingCycle, monthlyQuotaGb: p.monthlyQuotaGb, totalQuotaGb: p.totalQuotaGb, resetsMonthly: p.resetsMonthly, multiplier: p.multiplier });
+            return (
+              <tr>
+                <td><a href={`/brands/${b.slug}/`} style="font-weight:700;">{b.name}</a></td>
+                <td>{p.name}</td>
+                <td class="price-text num-tabular">{formatPrice(p.price)}/月</td>
+                <td class="num-tabular">{p.monthlyQuotaGb ? `${p.monthlyQuotaGb} GB` : '暂未公布'}</td>
+                <td class="num-tabular">{formatCostPerGb(cost.costPerGb)}</td>
+                <td><a href={`/brands/${b.slug}/`} class="btn btn-outline btn-sm">查看</a></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" id="20-30" style="margin-bottom:20px;">
+    <div class="panel-header"><h2 style="margin:0;font-size:18px;">20–30元月付方案（{between20and30.length}款）</h2></div>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead><tr><th>品牌</th><th>套餐</th><th>月付原价</th><th>月流量</th><th>每GB成本</th><th>优惠参考</th></tr></thead>
+        <tbody>
+          {between20and30.map((p) => {
+            const b = brandMap.get(p.brandId)!;
+            const cost = calculatePlanCost({ price: p.price, billingCycle: p.billingCycle, monthlyQuotaGb: p.monthlyQuotaGb, totalQuotaGb: p.totalQuotaGb, resetsMonthly: p.resetsMonthly, multiplier: p.multiplier });
+            return (
+              <tr>
+                <td><a href={`/brands/${b.slug}/`} style="font-weight:700;">{b.name}</a></td>
+                <td>{p.name}</td>
+                <td class="price-text num-tabular">{formatPrice(p.price)}/月</td>
+                <td class="num-tabular">{p.monthlyQuotaGb ? `${p.monthlyQuotaGb} GB` : '暂未公布'}</td>
+                <td class="num-tabular">{formatCostPerGb(cost.costPerGb)}</td>
+                <td style="font-size:12.5px;color:var(--text-muted);">{p.discountNote ?? '—'}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" id="annual">
+    <div class="panel-header"><h2 style="margin:0;font-size:18px;">年付预算方案（{annualPlans.length}款）</h2></div>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead><tr><th>品牌</th><th>套餐</th><th>年付金额</th><th>折合月均</th><th>每月流量</th><th>每GB估算</th></tr></thead>
+        <tbody>
+          {annualPlans.map((p) => {
+            const b = brandMap.get(p.brandId)!;
+            const cost = calculatePlanCost({ price: p.price, billingCycle: p.billingCycle, monthlyQuotaGb: p.monthlyQuotaGb, totalQuotaGb: p.totalQuotaGb, resetsMonthly: p.resetsMonthly, multiplier: p.multiplier });
+            return (
+              <tr>
+                <td><a href={`/brands/${b.slug}/`} style="font-weight:700;">{b.name}</a></td>
+                <td>{p.name}</td>
+                <td class="price-text num-tabular">{formatPrice(p.price)}/年</td>
+                <td class="num-tabular">{formatPrice(cost.monthlyEquivalent)}/月</td>
+                <td class="num-tabular">{p.monthlyQuotaGb ? `${p.monthlyQuotaGb} GB` : '暂未公布'}</td>
+                <td class="num-tabular">{formatCostPerGb(cost.costPerGb)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</BaseLayout>

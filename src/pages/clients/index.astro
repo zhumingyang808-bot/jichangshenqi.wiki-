@@ -1,0 +1,40 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { CLIENTS } from '../../data/clients';
+import { SITE } from '../../data/site';
+---
+
+<BaseLayout
+  title={`客户端选择与配置指南 - ${SITE.name}`}
+  description="涵盖 Windows、macOS、iPhone、Android 与 iPad 客户端的内核差异、下载渠道与使用注意事项。"
+  canonicalPath="/clients/"
+>
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>客户端指南</span></nav>
+  <h1 style="margin:0 0 8px;font-size:28px;color:var(--text-primary);">客户端指南</h1>
+  <p style="margin:0 0 20px;color:var(--text-muted);font-size:14.5px;">区分图形界面、内核与系统网络扩展，按官方发布渠道核对版本与平台兼容性。</p>
+
+  <div style="display:flex;flex-direction:column;gap:16px;">
+    {CLIENTS.map((c) => (
+      <section class="panel panel-body">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+          <h2 style="margin:0;font-size:20px;color:var(--text-primary);">{c.platform} 客户端</h2>
+          <a href={`/guides/${c.guideSlug}/`} class="btn btn-secondary btn-sm">完整平台指南 →</a>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:12px;">
+          {c.recommendedClients.map((rc) => (
+            <div style="padding:12px;border-radius:10px;background:var(--bg-page);border:1px solid var(--border-subtle);">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <strong>{rc.name}</strong>
+                <span class="badge">{rc.category}</span>
+              </div>
+              <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">协议：{rc.protocols.join(' / ')}</div>
+              <div style="font-size:12px;color:var(--brand-hover);margin-bottom:6px;">渠道：{rc.releaseChannel}</div>
+              <p style="margin:0;font-size:13px;color:var(--text-body);">{rc.notes}</p>
+            </div>
+          ))}
+        </div>
+        <div style="font-size:13px;color:var(--text-muted);">注意事项：{c.cautions.join(' ')}</div>
+      </section>
+    ))}
+  </div>
+</BaseLayout>

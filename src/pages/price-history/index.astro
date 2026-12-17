@@ -1,0 +1,117 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { BRANDS } from '../../data/brands';
+import { PLANS } from '../../data/plans';
+import { SITE } from '../../data/site';
+
+interface PriceChangeEntry {
+  brandName: string;
+  brandSlug: string;
+  planName: string;
+  changeDate: string;
+  changeType: '套餐下架' | '新增套餐' | '价格变化' | '流量变化' | '优惠码变化';
+  oldPrice: string;
+  newPrice: string;
+  oldQuota: string;
+  newQuota: string;
+  note: string;
+  checkedDate: string;
+  source: string;
+}
+
+const VERIFIED_CHANGES: PriceChangeEntry[] = [
+  {
+    brandName: '快狸',
+    brandSlug: 'kuaili',
+    planName: '月狸套餐 → 小狸基础版',
+    changeDate: '2026-12-16',
+    changeType: '套餐下架',
+    oldPrice: '¥15/月',
+    newPrice: '¥22/月',
+    oldQuota: '66 GB',
+    newQuota: '150 GB',
+    note: '原 15 元月狸套餐已下架停售，当前快狸月付入门方案为小狸基础版 22 元/月（150GB），使用 kl888 8折参考价为 ¥17.60/月。',
+    checkedDate: '2026-12-16',
+    source: '品牌公开套餐信息核查',
+  },
+];
+
+const brandMap = new Map(BRANDS.map((b) => [b.id, b]));
+---
+
+<BaseLayout
+  title={`套餐价格变动记录 - ${SITE.name}`}
+  description="追踪机场品牌在售套餐下架、调价、流量额度变更与优惠活动调整的真实核查记录。"
+  canonicalPath="/price-history/"
+>
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>套餐价格变化</span></nav>
+  <h1 style="margin:0 0 8px;font-size:28px;color:var(--text-primary);">套餐价格变动记录</h1>
+  <p style="margin:0 0 20px;color:var(--text-muted);font-size:14.5px;">
+    仅记录已核实确认的真实套餐变更，不生成无依据的历史曲线。欢迎通过<a href="/corrections/">信息纠错</a>提交最新价格变动。
+  </p>
+
+  <section class="panel" style="margin-bottom:22px;">
+    <div class="panel-header">
+      <h2 style="margin:0;font-size:18px;">已确认套餐变化（{VERIFIED_CHANGES.length}条）</h2>
+      <span style="font-size:12.5px;color:var(--text-muted);">最近核查：2026-12-16</span>
+    </div>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>品牌</th>
+            <th>涉及套餐</th>
+            <th>变动类型</th>
+            <th>原价格 / 流量</th>
+            <th>现价格 / 流量</th>
+            <th>说明与来源</th>
+            <th>核查日期</th>
+          </tr>
+        </thead>
+        <tbody>
+          {VERIFIED_CHANGES.map((c) => (
+            <tr>
+              <td><a href={`/brands/${c.brandSlug}/`} style="font-weight:700;">{c.brandName}</a></td>
+              <td>{c.planName}</td>
+              <td><span class="badge badge-amber">{c.changeType}</span></td>
+              <td class="num-tabular">{c.oldPrice} / {c.oldQuota}</td>
+              <td class="price-text num-tabular">{c.newPrice} / {c.newQuota}</td>
+              <td style="font-size:13px;max-width:340px;">{c.note}（来源：{c.source}）</td>
+              <td class="num-tabular">{c.checkedDate}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2 style="margin:0;font-size:18px;">当前在售基准快照（{PLANS.length}款）</h2>
+      <a href="/plans/" style="font-size:13px;">进入完整价格库 →</a>
+    </div>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr><th>品牌</th><th>套餐名称</th><th>周期</th><th>当前价格</th><th>流量额度</th><th>最近核查</th></tr>
+        </thead>
+        <tbody>
+          {PLANS.slice(0, 18).map((p) => {
+            const b = brandMap.get(p.brandId)!;
+            const quota = p.monthlyQuotaGb ?? p.totalQuotaGb;
+            return (
+              <tr>
+                <td><a href={`/brands/${b.slug}/`} style="font-weight:700;">{b.name}</a></td>
+                <td>{p.name}</td>
+                <td>{p.billingCycle === 'monthly' ? '月付' : p.billingCycle === 'annual' ? '年付' : p.billingCycle === 'onetime' ? '一次性' : '定制'}</td>
+                <td class="price-text num-tabular">¥{p.price}</td>
+                <td class="num-tabular">{quota ? `${quota} GB` : '暂未公布'}</td>
+                <td class="num-tabular">{p.lastChecked}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</BaseLayout>

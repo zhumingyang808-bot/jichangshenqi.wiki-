@@ -1,0 +1,44 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+import { SITE } from '../../data/site';
+
+const posts = await getCollection('articles', (e) => e.data.category === 'ai-streaming');
+---
+
+<BaseLayout
+  title={`AI办公与流媒体影音网络需求专题 - ${SITE.name}`}
+  description="汇总 ChatGPT、Gemini、Claude 网络使用条件，以及 720P/1080P/2K/4K 视频和远程会议的流量与带宽预算。"
+  canonicalPath="/ai-streaming/"
+>
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>AI与影音专题</span></nav>
+  <h1 style="margin:0 0 10px;font-size:30px;color:var(--text-primary);">AI 与影音网络需求专题</h1>
+  <p style="margin:0 0 22px;color:var(--text-body);font-size:15px;line-height:1.8;max-width:860px;">
+    AI 办公协作与高清影音对网络资源的消耗模式截然不同：纯文本 AI 对话每小时仅消耗数十兆流量，但要求长连接不断流与地区支持；而 1080P/4K 视频流媒体则对下行持续带宽和月度总流量配额有刚性要求。
+  </p>
+
+  <section class="panel panel-body" style="margin-bottom:20px;">
+    <h2 style="margin:0 0 12px;font-size:19px;">典型场景带宽与月度流量参考</h2>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead><tr><th>使用场景</th><th>建议持续带宽</th><th>单位时间估算流量</th><th>推荐套餐容量档</th></tr></thead>
+        <tbody>
+          <tr><td>ChatGPT / Claude / Gemini 纯文本</td><td>5–10 Mbps</td><td>约 0.02–0.05 GB/小时</td><td>50–100 GB/月即可</td></tr>
+          <tr><td>多人视频会议与屏幕共享</td><td>10–15 Mbps（上行同样关键）</td><td>约 0.8–1.5 GB/小时</td><td>100–150 GB/月</td></tr>
+          <tr><td>1080P 高清流媒体</td><td>10–20 Mbps</td><td>约 1.35–2.7 GB/小时</td><td>150–300 GB/月</td></tr>
+          <tr><td>4K HDR 超高清流媒体</td><td>25–50 Mbps</td><td>约 7–11 GB/小时</td><td>300 GB–1 TB/月</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;">
+    {posts.map((p) => (
+      <article class="panel panel-body">
+        <h2 style="margin:0 0 8px;font-size:17.5px;"><a href={`/guides/${p.slug}/`} style="color:var(--text-primary);">{p.data.title}</a></h2>
+        <p style="margin:0 0 10px;font-size:13.5px;color:var(--text-body);line-height:1.65;">{p.data.summary}</p>
+        <a href={`/guides/${p.slug}/`} class="btn btn-secondary btn-sm">阅读全文 →</a>
+      </article>
+    ))}
+  </div>
+</BaseLayout>

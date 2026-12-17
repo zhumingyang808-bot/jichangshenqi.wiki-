@@ -1,0 +1,177 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { BRANDS } from '../../data/brands';
+import { getPlansByBrandId } from '../../data/plans';
+import { calculatePlanCost, formatPrice, formatCostPerGb } from '../../utils/pricing';
+import { SITE } from '../../data/site';
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: '机场品牌数据库',
+  description: `收录 ${BRANDS.length} 家机场品牌的套餐价格、优惠码与技术参数。`,
+  url: `${SITE.url}/brands/`,
+};
+---
+
+<BaseLayout
+  title={`品牌数据库（共${BRANDS.length}家） - ${SITE.name}`}
+  description="浏览30家机场品牌档案，查看入门月付、年付、一次性流量包价格、优惠码与官网入口。"
+  canonicalPath="/brands/"
+  jsonLd={jsonLd}
+>
+  <nav class="breadcrumb" aria-label="面包屑导航">
+    <a href="/">首页</a><span>/</span><span>品牌数据库</span>
+  </nav>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:18px;">
+    <div>
+      <h1 style="margin:0;font-size:28px;color:var(--text-primary);">品牌数据库</h1>
+      <p style="margin:6px 0 0;color:var(--text-muted);font-size:14.5px;">
+        共收录 {BRANDS.length} 家独立品牌，支持按名称、优惠码或线路类型快速检索。
+      </p>
+    </div>
+    <input
+      type="search"
+      id="brandsSearchInput"
+      placeholder="筛选品牌名称或优惠码..."
+      style="height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--bg-surface);width:260px;"
+    />
+  </div>
+
+  <div class="brands-grid" id="brandsGrid">
+    {BRANDS.map((b) => {
+      const brandPlans = getPlansByBrandId(b.id);
+      const entryPlan = brandPlans.find((p) => p.billingCycle === 'monthly' && p.isEntry) ?? brandPlans[0];
+      const cost = entryPlan
+        ? calculatePlanCost({
+            price: entryPlan.price,
+            billingCycle: entryPlan.billingCycle,
+            monthlyQuotaGb: entryPlan.monthlyQuotaGb,
+            totalQuotaGb: entryPlan.totalQuotaGb,
+            resetsMonthly: entryPlan.resetsMonthly,
+            multiplier: entryPlan.multiplier,
+          })
+        : null;
+      const quota = entryPlan ? (entryPlan.monthlyQuotaGb ?? entryPlan.totalQuotaGb) : null;
+
+      return (
+        <article class="panel brand-card" data-search-text={`${b.name} ${b.slug} ${b.couponCode ?? ''} ${b.lineType}`}>
+          <div class="brand-card-head">
+            <img src={b.iconPath} alt={`${b.name}图标`} width="38" height="38" style="border-radius:9px;" loading="lazy" />
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <a href={`/brands/${b.slug}/`} style="font-size:17px;font-weight:700;color:var(--text-primary);">{b.name}</a>
+                {b.isTopSix && <span class="badge">TOP {String(b.rank).padStart(2, '0')}</span>}
+              </div>
+              <div style="font-size:12px;color:var(--text-muted);">
+                {b.lineType !== '未公布' ? b.lineType : '常规线路'} · {brandPlans.length} 款套餐
+              </div>
+            </div>
+          </div>
+
+          <p class="brand-card-desc">{b.summary}</p>
+
+          <div class="brand-card-metrics num-tabular">
+            <div>
+              <span class="m-label">入门价格</span>
+              <span class="price-text">{entryPlan ? formatPrice(entryPlan.price) : '—'}</span>
+            </div>
+            <div>
+              <span class="m-label">流量额度</span>
+              <span>{quota ? `${quota} GB` : '暂未公布'}</span>
+            </div>
+            <div>
+              <span class="m-label">每GB成本</span>
+              <span>{cost ? formatCostPerGb(cost.costPerGb) : '—'}</span>
+            </div>
+          </div>
+
+          <div class="brand-card-foot">
+            <a href={`/brands/${b.slug}/`} class="btn btn-outline btn-sm">查看档案</a>
+            {b.reviewSlug && <a href={`/reviews/${b.reviewSlug}/`} class="btn btn-secondary btn-sm">深度评测</a>}
+            <a href={b.registerUrl} target="_blank" rel="sponsored noopener noreferrer" class="btn btn-primary btn-sm" style="margin-left:auto;">官网</a>
+          </div>
+        </article>
+      );
+    })}
+  </div>
+</BaseLayout>
+
+<style>
+  .brands-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .brand-card {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .brand-card-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .brand-card-desc {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--text-body);
+    line-height: 1.6;
+    flex: 1;
+  }
+
+  .brand-card-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--bg-page);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .m-label {
+    display: block;
+    font-size: 11px;
+    color: var(--text-muted);
+    font-weight: 500;
+    margin-bottom: 2px;
+  }
+
+  .brand-card-foot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  @media (max-width: 1100px) {
+    .brands-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 640px) {
+    .brands-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<script>
+  const input = document.getElementById('brandsSearchInput') as HTMLInputElement | null;
+  const cards = Array.from(document.querySelectorAll<HTMLElement>('.brand-card'));
+  input?.addEventListener('input', () => {
+    const q = input.value.trim().toLowerCase();
+    cards.forEach((c) => {
+      const hay = (c.dataset.searchText || '').toLowerCase();
+      c.style.display = !q || hay.includes(q) ? '' : 'none';
+    });
+  });
+</script>

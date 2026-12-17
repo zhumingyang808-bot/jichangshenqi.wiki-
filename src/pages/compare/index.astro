@@ -1,0 +1,245 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { BRANDS } from '../../data/brands';
+import { PLANS } from '../../data/plans';
+import { calculatePlanCost } from '../../utils/pricing';
+import { SITE } from '../../data/site';
+
+const comparePayload = BRANDS.map((b) => {
+  const entry = PLANS.find((p) => p.brandId === b.id && p.billingCycle === 'monthly' && p.isEntry)
+    ?? PLANS.find((p) => p.brandId === b.id);
+  const cost = entry
+    ? calculatePlanCost({
+        price: entry.price,
+        billingCycle: entry.billingCycle,
+        monthlyQuotaGb: entry.monthlyQuotaGb,
+        totalQuotaGb: entry.totalQuotaGb,
+        resetsMonthly: entry.resetsMonthly,
+        multiplier: entry.multiplier,
+      })
+    : null;
+  return {
+    id: b.id,
+    slug: b.slug,
+    name: b.name,
+    rank: b.rank,
+    iconPath: b.iconPath,
+    registerUrl: b.registerUrl,
+    couponCode: b.couponCode,
+    lineType: b.lineType,
+    deviceLimit: b.deviceLimit,
+    planName: entry?.name ?? '—',
+    billingCycle: entry?.billingCycle ?? 'monthly',
+    price: entry?.price ?? null,
+    quotaGb: entry ? (entry.monthlyQuotaGb ?? entry.totalQuotaGb) : null,
+    costPerGb: cost?.costPerGb ?? null,
+    multiplier: entry?.multiplier ?? null,
+  };
+});
+---
+
+<BaseLayout
+  title={`多品牌自由对比 - ${SITE.name}`}
+  description="选择2至4家机场品牌，并排对比入门价格、流量额度、每GB成本、线路类型与优惠码。"
+  canonicalPath="/compare/"
+>
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>多品牌自由对比</span></nav>
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:18px;">
+    <div>
+      <h1 style="margin:0;font-size:28px;color:var(--text-primary);">多品牌自由对比</h1>
+      <p style="margin:6px 0 0;color:var(--text-muted);font-size:14.5px;">支持同时对比 2–4 家品牌，可调整顺序或复制当前对比链接分享。</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <select id="addCompareSelect" style="height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--border-subtle);">
+        <option value="">+ 添加品牌到对比...</option>
+        {BRANDS.map((b) => <option value={b.id}>{b.name}</option>)}
+      </select>
+      <button type="button" id="copyCompareShareBtn" class="btn btn-secondary btn-sm">复制对比链接</button>
+      <button type="button" id="clearComparePageBtn" class="btn btn-outline btn-sm">清空已选</button>
+    </div>
+  </div>
+
+  <div id="compareSampleBanner" class="panel panel-body" style="display:none;margin-bottom:16px;background:var(--notice-bg);border-color:var(--notice-border);">
+    当前展示的是系统预设示例对比（快狸、极连云、光年梯）。您可通过上方下拉框或首页勾选自定义 2–4 家品牌。
+  </div>
+
+  <div class="panel">
+    <div class="table-scroll" id="compareTableWrap"></div>
+  </div>
+
+  <div class="panel panel-body" style="margin-top:18px;" id="compareBarsWrap"></div>
+
+  <script id="compareBrandsPayload" type="application/json" set:html={JSON.stringify(comparePayload)}></script>
+</BaseLayout>
+
+<script>
+  import {
+    getSavedCompareIds,
+    saveCompareIds,
+    toggleCompareId,
+    swapCompareOrder,
+    clearCompareIds,
+    DEFAULT_SAMPLE_COMPARE_IDS,
+  } from '../../utils/comparison';
+
+  interface CompareItem {
+    id: string;
+    slug: string;
+    name: string;
+    rank: number;
+    iconPath: string;
+    registerUrl: string;
+    couponCode: string | null;
+    lineType: string;
+    deviceLimit: string | null;
+    planName: string;
+    billingCycle: string;
+    price: number | null;
+    quotaGb: number | null;
+    costPerGb: number | null;
+    multiplier: number | null;
+  }
+
+  const payloadEl = document.getElementById('compareBrandsPayload');
+  const allItems: CompareItem[] = payloadEl ? JSON.parse(payloadEl.textContent || '[]') : [];
+  const itemMap = new Map(allItems.map((i) => [i.id, i]));
+
+  // Check URL ?ids= parameter
+  const params = new URLSearchParams(window.location.search);
+  const urlIds = params.get('ids');
+  if (urlIds) {
+    const valid = urlIds.split(',').filter((id) => itemMap.has(id)).slice(0, 4);
+    if (valid.length > 0) saveCompareIds(valid);
+  }
+
+  function renderComparePage() {
+    const saved = getSavedCompareIds();
+    const isSample = saved.length === 0;
+    const ids = isSample ? DEFAULT_SAMPLE_COMPARE_IDS : saved;
+    const items = ids.map((id) => itemMap.get(id)).filter((x): x is CompareItem => Boolean(x));
+
+    const banner = document.getElementById('compareSampleBanner');
+    if (banner) banner.style.display = isSample ? 'block' : 'none';
+
+    const wrap = document.getElementById('compareTableWrap');
+    const barsWrap = document.getElementById('compareBarsWrap');
+    if (!wrap || !barsWrap) return;
+
+    const cycleMap: Record<string, string> = { monthly: '月付', annual: '年付', onetime: '一次性', custom: '定制' };
+
+    wrap.innerHTML = `<table class="data-table">
+      <thead>
+        <tr>
+          <th style="width:140px;">对比维度</th>
+          ${items
+            .map(
+              (item, idx) => `<th>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <img src="${item.iconPath}" alt="" width="28" height="28" style="border-radius:7px;" />
+                  <a href="/brands/${item.slug}/" style="font-size:15px;font-weight:700;color:var(--text-primary);">${item.name}</a>
+                </div>
+                ${
+                  !isSample
+                    ? `<div style="margin-top:6px;display:flex;gap:4px;">
+                        ${idx > 0 ? `<button type="button" class="btn btn-outline btn-sm" data-swap="${idx - 1},${idx}">←</button>` : ''}
+                        ${idx < items.length - 1 ? `<button type="button" class="btn btn-outline btn-sm" data-swap="${idx},${idx + 1}">→</button>` : ''}
+                        <button type="button" class="btn btn-outline btn-sm" data-rm="${item.id}">移除</button>
+                      </div>`
+                    : ''
+                }
+              </th>`
+            )
+            .join('')}
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>代表入门方案</strong></td>${items.map((i) => `<td>${i.planName}</td>`).join('')}</tr>
+        <tr><td><strong>付款周期</strong></td>${items.map((i) => `<td>${cycleMap[i.billingCycle] ?? i.billingCycle}</td>`).join('')}</tr>
+        <tr><td><strong>入门价格</strong></td>${items.map((i) => `<td class="price-text num-tabular">${i.price !== null ? `¥${i.price}` : '—'}</td>`).join('')}</tr>
+        <tr><td><strong>流量额度</strong></td>${items.map((i) => `<td class="num-tabular">${i.quotaGb !== null ? `${i.quotaGb} GB` : '暂未公布'}</td>`).join('')}</tr>
+        <tr><td><strong>每GB成本</strong></td>${items.map((i) => `<td class="teal-text num-tabular">${i.costPerGb !== null ? `¥${i.costPerGb.toFixed(3)}/GB` : '—'}</td>`).join('')}</tr>
+        <tr><td><strong>线路类型</strong></td>${items.map((i) => `<td>${i.lineType}</td>`).join('')}</tr>
+        <tr><td><strong>设备限制</strong></td>${items.map((i) => `<td>${i.deviceLimit ?? '暂未公布'}</td>`).join('')}</tr>
+        <tr><td><strong>流量倍率</strong></td>${items.map((i) => `<td>${i.multiplier !== null ? `${i.multiplier}x` : '暂未公布'}</td>`).join('')}</tr>
+        <tr><td><strong>优惠码</strong></td>${items.map((i) => `<td>${i.couponCode ? `<code>${i.couponCode}</code>` : '暂无'}</td>`).join('')}</tr>
+        <tr><td><strong>操作入口</strong></td>${items.map((i) => `<td><a href="${i.registerUrl}" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-primary btn-sm">前往官网</a></td>`).join('')}</tr>
+      </tbody>
+    </table>`;
+
+    const maxP = Math.max(...items.map((i) => i.price ?? 0), 1);
+    const maxQ = Math.max(...items.map((i) => i.quotaGb ?? 0), 1);
+
+    barsWrap.innerHTML = `<h2 style="margin:0 0 12px;font-size:17px;">价格与流量横向可视化</h2>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;">
+        <div>
+          <div style="font-size:13px;font-weight:700;margin-bottom:8px;">入门价格对比（元）</div>
+          ${items
+            .map((i) => {
+              const w = i.price ? Math.round((i.price / maxP) * 100) : 0;
+              return `<div class="mini-bar-row" style="grid-template-columns:80px 1fr 60px;">
+                <span>${i.name}</span>
+                <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${w}%;background:var(--price-amber);"></div></div>
+                <span class="num-tabular" style="text-align:right;">${i.price !== null ? `¥${i.price}` : '—'}</span>
+              </div>`;
+            })
+            .join('')}
+        </div>
+        <div>
+          <div style="font-size:13px;font-weight:700;margin-bottom:8px;">流量额度对比（GB）</div>
+          ${items
+            .map((i) => {
+              const w = i.quotaGb ? Math.round((i.quotaGb / maxQ) * 100) : 0;
+              return `<div class="mini-bar-row" style="grid-template-columns:80px 1fr 68px;">
+                <span>${i.name}</span>
+                <div class="mini-bar-track">${i.quotaGb ? `<div class="mini-bar-fill" style="width:${w}%;"></div>` : ''}</div>
+                <span class="num-tabular" style="text-align:right;">${i.quotaGb !== null ? `${i.quotaGb}GB` : '未知'}</span>
+              </div>`;
+            })
+            .join('')}
+        </div>
+      </div>`;
+  }
+
+  document.getElementById('addCompareSelect')?.addEventListener('change', (e) => {
+    const sel = e.target as HTMLSelectElement;
+    if (!sel.value) return;
+    const res = toggleCompareId(sel.value);
+    if (res.limitReached) alert('最多只能对比 4 家品牌。');
+    sel.value = '';
+    renderComparePage();
+  });
+
+  document.getElementById('compareTableWrap')?.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement;
+    const rmId = target.dataset.rm;
+    if (rmId) {
+      toggleCompareId(rmId);
+      renderComparePage();
+      return;
+    }
+    const swap = target.dataset.swap;
+    if (swap) {
+      const [a, b] = swap.split(',').map(Number);
+      swapCompareOrder(a, b);
+      renderComparePage();
+    }
+  });
+
+  document.getElementById('clearComparePageBtn')?.addEventListener('click', () => {
+    clearCompareIds();
+    renderComparePage();
+  });
+
+  document.getElementById('copyCompareShareBtn')?.addEventListener('click', async () => {
+    const ids = getSavedCompareIds();
+    const url = `${window.location.origin}/compare/${ids.length ? `?ids=${ids.join(',')}` : ''}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      alert('已复制对比链接');
+    } catch {
+      prompt('复制以下链接：', url);
+    }
+  });
+
+  renderComparePage();
+</script>

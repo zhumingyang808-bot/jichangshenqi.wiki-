@@ -1,0 +1,49 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../data/site';
+---
+
+<BaseLayout
+  title={`机场网络稳定性评估与监测专题 - ${SITE.name}`}
+  description="解析影响机场网络稳定性的线路架构、晚高峰拥堵、本地宽带环境与抖动丢包因素，并提供本地七天延迟记录工具。"
+  canonicalPath="/stability/"
+>
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>网络稳定性专题</span></nav>
+  <h1 style="margin:0 0 10px;font-size:30px;color:var(--text-primary);">机场网络稳定性专题</h1>
+  <p style="margin:0 0 22px;color:var(--text-body);font-size:15px;line-height:1.8;max-width:860px;">
+    稳定性是长期使用体验的核心，但单一的白天跑分截图并不能代表全天候表现。真实的稳定性由「本地宽带与WiFi质量」「入口服务器负载」「跨境传输架构」与「客户端配置」四层因素共同决定。
+  </p>
+
+  <section class="panel panel-body" style="margin-bottom:20px;">
+    <h2 style="margin:0 0 12px;font-size:19px;">四层稳定性影响因素对照</h2>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead><tr><th>层级</th><th>常见瓶颈</th><th>典型症状</th><th>排查工具与方法</th></tr></thead>
+        <tbody>
+          <tr><td>本地接入层</td><td>2.4GHz干扰、双重NAT、后台占满上行</td><td>本地与代理同时变慢</td><td>切换 5GHz / 网线直连对照</td></tr>
+          <tr><td>入口与运营商</td><td>跨网绕行、特定地区宽带QOS</td><td>手机热点正常但家里宽带卡顿</td><td>交叉对比电信/联通/移动接入</td></tr>
+          <tr><td>跨境传输层</td><td>晚高峰 20:00–23:00 共享带宽竞争</td><td>白天流畅但晚间频繁转圈</td><td>使用本地稳定性工具记录七天</td></tr>
+          <tr><td>落地与协议层</td><td>DNS 慢解析、MTU 分片或会话超时</td><td>ping 延迟低但网页首屏白屏</td><td>核查 TTFB、DoH 与协议回退</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel panel-body" style="margin-bottom:20px;">
+    <h2 style="margin:0 0 12px;font-size:19px;">核心工具与深度文章</h2>
+    <ul style="margin:0;padding-left:18px;line-height:2;font-size:14.5px;">
+      <li><a href="/tools/stability-log/">网络稳定性记录工具（统计均值、中位数、极值与 SVG 趋势图）</a></li>
+      <li><a href="/guides/how-to-choose-stable-airport/">稳定机场怎么选？影响网络体验的关键条件（万字专题）</a></li>
+      <li><a href="/guides/seven-day-stability-logging-method/">如何用七天记录判断网络稳定性</a></li>
+      <li><a href="/guides/mean-vs-median-vs-peak-in-stability/">网络稳定性应该观察平均值、中位数还是高峰值</a></li>
+      <li><a href="/wiki/packet-loss-and-stability/">丢包率与网络稳定性的关系</a></li>
+      <li><a href="/wiki/network-jitter-and-video-calls/">网络抖动为什么影响视频会议</a></li>
+    </ul>
+  </section>
+
+  <section class="panel panel-body">
+    <h2 style="margin:0 0 12px;font-size:19px;">稳定性常见问答</h2>
+    <p style="margin:0 0 8px;font-size:14.5px;"><strong>问：为什么测速结果很好但网页依然感觉慢？</strong></p>
+    <p style="margin:0;font-size:14px;color:var(--text-body);line-height:1.75;">多线程大文件测速主要反映峰值吞吐，而网页打开感受更多受 DNS 解析耗时、TCP/TLS 握手次数以及小包丢包重传的影响。</p>
+  </section>
+</BaseLayout>

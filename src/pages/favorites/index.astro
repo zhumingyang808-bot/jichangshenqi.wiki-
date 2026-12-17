@@ -1,0 +1,96 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { BRANDS } from '../../data/brands';
+import { SITE } from '../../data/site';
+
+const brandMapPayload = BRANDS.map((b) => ({
+  slug: b.slug,
+  name: b.name,
+  iconPath: b.iconPath,
+  registerUrl: b.registerUrl,
+}));
+---
+
+<BaseLayout
+  title={`我的收藏 - ${SITE.name}`}
+  description="查看保存在当前浏览器中的收藏机场、收藏文章与费用计算结果。"
+  canonicalPath="/favorites/"
+  noindex={true}
+>
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>我的收藏</span></nav>
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+    <div>
+      <h1 style="margin:0;font-size:28px;color:var(--text-primary);">我的收藏</h1>
+      <p style="margin:6px 0 0;color:var(--text-muted);font-size:14px;">所有收藏与计算记录仅保存在您当前浏览器的 LocalStorage 中，不会上传服务器。</p>
+    </div>
+    <button type="button" id="clearFavBtn" class="btn btn-outline btn-sm">清除全部收藏</button>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
+    <section class="panel panel-body">
+      <h2 style="margin:0 0 12px;font-size:17px;">收藏的品牌</h2>
+      <div id="favBrandsList"></div>
+    </section>
+    <section class="panel panel-body">
+      <h2 style="margin:0 0 12px;font-size:17px;">收藏的文章</h2>
+      <div id="favArticlesList"></div>
+    </section>
+    <section class="panel panel-body">
+      <h2 style="margin:0 0 12px;font-size:17px;">保存的计算结果</h2>
+      <div id="favCalcList"></div>
+    </section>
+  </div>
+
+  <script id="favBrandsPayload" type="application/json" set:html={JSON.stringify(brandMapPayload)}></script>
+</BaseLayout>
+
+<script>
+  import { getFavorites, clearAllFavorites } from '../../utils/favorites';
+
+  const brandsEl = document.getElementById('favBrandsPayload');
+  const brands: { slug: string; name: string; iconPath: string; registerUrl: string }[] = brandsEl
+    ? JSON.parse(brandsEl.textContent || '[]')
+    : [];
+  const brandMap = new Map(brands.map((b) => [b.slug, b]));
+
+  function render() {
+    const state = getFavorites();
+    const bWrap = document.getElementById('favBrandsList');
+    const aWrap = document.getElementById('favArticlesList');
+    const cWrap = document.getElementById('favCalcList');
+
+    if (bWrap) {
+      bWrap.innerHTML = state.brands.length
+        ? `<ul style="margin:0;padding-left:18px;line-height:2;">${state.brands
+            .map((s) => {
+              const b = brandMap.get(s);
+              return `<li><a href="/brands/${s}/">${b?.name ?? s}</a></li>`;
+            })
+            .join('')}</ul>`
+        : '<p style="color:var(--text-muted);font-size:13.5px;">暂无收藏品牌，可在品牌档案页点击收藏。</p>';
+    }
+
+    if (aWrap) {
+      aWrap.innerHTML = state.articles.length
+        ? `<ul style="margin:0;padding-left:18px;line-height:2;">${state.articles
+            .map((s) => `<li><a href="/guides/${s}/">${s}</a></li>`)
+            .join('')}</ul>`
+        : '<p style="color:var(--text-muted);font-size:13.5px;">暂无收藏文章，可在文章右侧栏点击收藏。</p>';
+    }
+
+    if (cWrap) {
+      cWrap.innerHTML = state.calculations.length
+        ? `<ul style="margin:0;padding-left:18px;line-height:1.8;font-size:13.5px;">${state.calculations
+            .map((c) => `<li><strong>${c.toolName}</strong>：${c.summary} <span style="color:var(--text-muted);">(${c.savedAt})</span></li>`)
+            .join('')}</ul>`
+        : '<p style="color:var(--text-muted);font-size:13.5px;">暂无保存的计算结果。</p>';
+    }
+  }
+
+  document.getElementById('clearFavBtn')?.addEventListener('click', () => {
+    clearAllFavorites();
+    render();
+  });
+
+  render();
+</script>

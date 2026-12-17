@@ -1,0 +1,56 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { COUPONS } from '../../data/coupons';
+import { SITE } from '../../data/site';
+---
+
+<BaseLayout
+  title={`机场优惠码查询汇总 - ${SITE.name}`}
+  description="汇总各机场品牌的可用优惠码、适用套餐范围与使用提示，支持一键复制。"
+  canonicalPath="/coupons/"
+>
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>优惠码查询</span></nav>
+  <h1 style="margin:0 0 8px;font-size:28px;color:var(--text-primary);">优惠码查询</h1>
+  <p style="margin:0 0 20px;color:var(--text-muted);font-size:14.5px;">
+    共整理 {COUPONS.length} 家提供优惠码的品牌，建议结合<a href="/tools/coupon-calc/">优惠码折扣计算器</a>核对首购与续费差异。
+  </p>
+
+  <div class="panel">
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr><th>品牌</th><th>优惠码</th><th>折扣说明</th><th>适用范围</th><th>操作</th></tr>
+        </thead>
+        <tbody>
+          {COUPONS.map((c) => (
+            <tr>
+              <td><a href={`/brands/${c.brandSlug}/`} style="font-weight:700;">{c.brandName}</a></td>
+              <td><code style="font-size:15px;font-weight:700;color:var(--price-amber);">{c.code}</code></td>
+              <td>{c.discountLabel}</td>
+              <td style="font-size:13px;color:var(--text-body);max-width:380px;">{c.applicableScope}</td>
+              <td style="white-space:nowrap;">
+                <button type="button" class="btn btn-secondary btn-sm copy-coupon-btn" data-code={c.code}>复制</button>
+                <a href={c.registerUrl} target="_blank" rel="sponsored noopener noreferrer" class="btn btn-primary btn-sm">去使用</a>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('.copy-coupon-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const code = btn.dataset.code || '';
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = '已复制 ✓';
+        setTimeout(() => (btn.textContent = '复制'), 1500);
+      } catch {
+        prompt('复制优惠码：', code);
+      }
+    });
+  });
+</script>

@@ -1,0 +1,102 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { BRANDS } from '../../data/brands';
+import { PLANS } from '../../data/plans';
+import { calculatePlanCost, formatPrice, formatCostPerGb } from '../../utils/pricing';
+import { SITE } from '../../data/site';
+
+const brandMap = new Map(BRANDS.map((b) => [b.id, b]));
+const monthlyPlans = PLANS.filter((p) => p.billingCycle === 'monthly');
+const annualPlans = PLANS.filter((p) => p.billingCycle === 'annual');
+const onetimePlans = PLANS.filter((p) => p.billingCycle === 'onetime' || p.billingCycle === 'custom');
+---
+
+<BaseLayout
+  title={`套餐价格库（共${PLANS.length}款套餐） - ${SITE.name}`}
+  description="按月付、年付、一次性流量包分类查看全部30家机场品牌的套餐价格、流量额度与每GB单位成本。"
+  canonicalPath="/plans/"
+>
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>套餐价格库</span></nav>
+  <h1 style="margin:0 0 8px;font-size:28px;color:var(--text-primary);">套餐价格库</h1>
+  <p style="margin:0 0 20px;color:var(--text-muted);font-size:14.5px;">
+    共收录 {PLANS.length} 款在售套餐，按月付、年付、一次性分类呈现，单位成本采用一致的单位成本公式计算。
+  </p>
+
+  <section class="panel" id="monthly" style="margin-bottom:20px;">
+    <div class="panel-header"><h2 style="margin:0;font-size:18px;">月付套餐（{monthlyPlans.length}款）</h2></div>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead><tr><th>品牌</th><th>套餐名称</th><th>月付价格</th><th>月流量</th><th>每GB成本</th><th>说明</th><th>入口</th></tr></thead>
+        <tbody>
+          {monthlyPlans.map((p) => {
+            const b = brandMap.get(p.brandId)!;
+            const cost = calculatePlanCost({ price: p.price, billingCycle: p.billingCycle, monthlyQuotaGb: p.monthlyQuotaGb, totalQuotaGb: p.totalQuotaGb, resetsMonthly: p.resetsMonthly, multiplier: p.multiplier });
+            return (
+              <tr>
+                <td><a href={`/brands/${b.slug}/`} style="font-weight:700;">{b.name}</a></td>
+                <td>{p.name}</td>
+                <td class="price-text num-tabular">{formatPrice(p.price)}/月</td>
+                <td class="num-tabular">{p.monthlyQuotaGb ? `${p.monthlyQuotaGb} GB` : '暂未公布'}</td>
+                <td class="num-tabular">{formatCostPerGb(cost.costPerGb)}</td>
+                <td style="font-size:12.5px;color:var(--text-muted);">{p.discountNote ?? p.resetNote}</td>
+                <td><a href={b.registerUrl} target="_blank" rel="sponsored noopener noreferrer" class="btn btn-primary btn-sm">官网</a></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" id="annual" style="margin-bottom:20px;">
+    <div class="panel-header"><h2 style="margin:0;font-size:18px;">年付套餐（{annualPlans.length}款）</h2></div>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead><tr><th>品牌</th><th>套餐名称</th><th>年付总价</th><th>折合月均</th><th>每月流量</th><th>每GB估算</th><th>入口</th></tr></thead>
+        <tbody>
+          {annualPlans.map((p) => {
+            const b = brandMap.get(p.brandId)!;
+            const cost = calculatePlanCost({ price: p.price, billingCycle: p.billingCycle, monthlyQuotaGb: p.monthlyQuotaGb, totalQuotaGb: p.totalQuotaGb, resetsMonthly: p.resetsMonthly, multiplier: p.multiplier });
+            return (
+              <tr>
+                <td><a href={`/brands/${b.slug}/`} style="font-weight:700;">{b.name}</a></td>
+                <td>{p.name}</td>
+                <td class="price-text num-tabular">{formatPrice(p.price)}/年</td>
+                <td class="num-tabular">{formatPrice(cost.monthlyEquivalent)}/月</td>
+                <td class="num-tabular">{p.monthlyQuotaGb ? `${p.monthlyQuotaGb} GB` : '暂未公布'}</td>
+                <td class="num-tabular">{formatCostPerGb(cost.costPerGb)}</td>
+                <td><a href={b.registerUrl} target="_blank" rel="sponsored noopener noreferrer" class="btn btn-primary btn-sm">官网</a></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" id="onetime">
+    <div class="panel-header"><h2 style="margin:0;font-size:18px;">一次性与定制方案（{onetimePlans.length}款）</h2></div>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead><tr><th>品牌</th><th>套餐名称</th><th>价格</th><th>总流量</th><th>每GB成本</th><th>备注</th><th>入口</th></tr></thead>
+        <tbody>
+          {onetimePlans.map((p) => {
+            const b = brandMap.get(p.brandId)!;
+            const cost = calculatePlanCost({ price: p.price, billingCycle: p.billingCycle, monthlyQuotaGb: p.monthlyQuotaGb, totalQuotaGb: p.totalQuotaGb, resetsMonthly: p.resetsMonthly, multiplier: p.multiplier });
+            return (
+              <tr>
+                <td><a href={`/brands/${b.slug}/`} style="font-weight:700;">{b.name}</a></td>
+                <td>{p.name}</td>
+                <td class="price-text num-tabular">{formatPrice(p.price)}</td>
+                <td class="num-tabular">{p.totalQuotaGb ? `${p.totalQuotaGb} GB` : '暂未公布'}</td>
+                <td class="num-tabular">{formatCostPerGb(cost.costPerGb)}</td>
+                <td style="font-size:12.5px;color:var(--text-muted);">{p.note ?? p.resetNote}</td>
+                <td><a href={b.registerUrl} target="_blank" rel="sponsored noopener noreferrer" class="btn btn-primary btn-sm">官网</a></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</BaseLayout>

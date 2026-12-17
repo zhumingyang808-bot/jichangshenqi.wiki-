@@ -1,0 +1,62 @@
+---
+import { MOBILE_TAB_ITEMS } from '../../data/navigation';
+import Icon from '../common/Icon.astro';
+
+interface Props {
+  currentPath: string;
+}
+
+const { currentPath } = Astro.props;
+---
+
+<nav class="mobile-tabbar" aria-label="移动端快捷导航">
+  {MOBILE_TAB_ITEMS.map((item) => {
+    const active = item.href === '/' ? currentPath === '/' : currentPath.startsWith(item.href);
+    return (
+      <a href={item.href} class={`mobile-tab ${active ? 'is-active' : ''}`} aria-current={active ? 'page' : undefined}>
+        <Icon name={item.icon} size={18} />
+        <span>{item.label}</span>
+      </a>
+    );
+  })}
+</nav>
+
+<style>
+  .mobile-tabbar {
+    display: none;
+  }
+
+  @media (max-width: 1024px) {
+    .mobile-tabbar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 32;
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border-subtle);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+      box-shadow: 0 -2px 12px rgba(7, 61, 57, 0.06);
+    }
+
+    .mobile-tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 4px 2px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-decoration: none;
+      min-height: 44px;
+    }
+
+    .mobile-tab.is-active {
+      color: var(--brand-primary);
+    }
+  }
+</style>

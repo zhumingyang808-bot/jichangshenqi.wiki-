@@ -1,0 +1,50 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Workbench from '../../components/dashboard/Workbench.astro';
+import { UPDATE_LOGS } from '../../data/updates';
+import { SITE } from '../../data/site';
+---
+
+<BaseLayout
+  title={`2026–2027机场推荐排行榜（30家品牌完整榜单） - ${SITE.name}`}
+  description="完整展示30家机场品牌的月付、年付及一次性入口价格、流量额度、每GB成本、线路类型与使用条件。"
+  canonicalPath="/ranking/"
+>
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>2026–2027机场推荐排行榜</span></nav>
+
+  <div class="panel panel-body" style="margin-bottom:20px;">
+    <p style="margin:0;font-size:15px;line-height:1.75;color:var(--text-body);">
+      本排行榜完整展示 30 家收录品牌的入门价格、月度或总流量额度、每GB单位成本及优惠码条件。榜单默认按推荐顺序列出，您可通过周期标签、预算区间、流量需求与线路类型筛选，或前往<a href="/methodology/">推荐与评测方法</a>了解排序依据与计算公式。
+    </p>
+  </div>
+
+  <Workbench mode="ranking" />
+
+  <section style="margin-top:28px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;">
+    <div class="panel panel-body">
+      <h2 style="margin:0 0 10px;font-size:18px;color:var(--text-primary);">按价格、流量与单位成本看榜</h2>
+      <ul style="margin:0;padding-left:18px;line-height:1.9;font-size:14px;">
+        <li><strong>按入门月付</strong>：15–20 元区间共有 14 家月付方案，22–30 元区间涵盖 150GB–200GB 主流容量。</li>
+        <li><strong>按年付折算</strong>：光年梯（¥89/年，50GB/月）、暮光加速（¥109/年，70GB/月）与快狸森狸（¥120/年，66GB/30天）折合月均 ¥7.42–¥10。</li>
+        <li><strong>按每GB成本</strong>：年付按 12 个完整周期折算，未知流量套餐标为暂未公布且不参与单价排名。</li>
+      </ul>
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+        <a href="/plans/" class="btn btn-secondary btn-sm">套餐价格库</a>
+        <a href="/selector/" class="btn btn-outline btn-sm">套餐选择助手</a>
+      </div>
+    </div>
+
+    <div class="panel panel-body">
+      <h2 style="margin:0 0 10px;font-size:18px;color:var(--text-primary);">品牌横向比较与更新记录</h2>
+      <ul style="margin:0;padding-left:18px;line-height:1.9;font-size:14px;">
+        <li><a href="/guides/kuaili-vs-jilianyun-daily-use/">快狸和极连云哪个更适合日常使用</a></li>
+        <li><a href="/guides/kuaili-vs-guangnianti-annual-plans/">快狸和光年梯年付套餐费用比较</a></li>
+        <li><a href="/guides/guangnianti-vs-muguangjiasu-annual/">光年梯和暮光加速年付方案如何选择</a></li>
+        <li><a href="/guides/six-popular-airports-comparison/">六家热门机场的价格、流量与设备限制对比</a></li>
+      </ul>
+      <div style="margin-top:12px;font-size:13px;color:var(--text-muted);">
+        最近核查：{UPDATE_LOGS[0]?.date} · <a href="/price-history/">查看套餐价格变化 →</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

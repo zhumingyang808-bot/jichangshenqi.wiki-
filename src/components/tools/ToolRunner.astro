@@ -1,0 +1,775 @@
+---
+import type { ToolMeta } from '../../data/tools';
+import { BRANDS } from '../../data/brands';
+import { PLANS } from '../../data/plans';
+import { calculatePlanCost } from '../../utils/pricing';
+
+interface Props {
+  tool: ToolMeta;
+}
+
+const { tool } = Astro.props;
+
+const brandPayload = BRANDS.map((b) => {
+  const entry = PLANS.find((p) => p.brandId === b.id && p.billingCycle === 'monthly' && p.isEntry)
+    ?? PLANS.find((p) => p.brandId === b.id);
+  const cost = entry
+    ? calculatePlanCost({
+        price: entry.price,
+        billingCycle: entry.billingCycle,
+        monthlyQuotaGb: entry.monthlyQuotaGb,
+        totalQuotaGb: entry.totalQuotaGb,
+        resetsMonthly: entry.resetsMonthly,
+        multiplier: entry.multiplier,
+      })
+    : null;
+  return {
+    id: b.id,
+    name: b.name,
+    price: entry?.price ?? null,
+    quotaGb: entry ? (entry.monthlyQuotaGb ?? entry.totalQuotaGb) : null,
+    costPerGb: cost?.costPerGb ?? null,
+    cycle: entry?.billingCycle ?? 'monthly',
+  };
+});
+---
+
+<div class="tool-workspace panel panel-body" data-tool-slug={tool.slug} data-tool-title={tool.title}>
+  <div id="toolInteractiveRoot"></div>
+
+  <div class="tool-actions-bar">
+    <button type="button" class="btn btn-secondary btn-sm" id="saveToolResultBtn">保存当前计算结果</button>
+    <a href={tool.relatedGuidePath} class="btn btn-outline btn-sm">查看算例指南 →</a>
+  </div>
+</div>
+
+<script id="toolBrandsData" type="application/json" set:html={JSON.stringify(brandPayload)}></script>
+
+<style>
+  .tool-workspace {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  #toolInteractiveRoot {
+    min-height: 480px;
+  }
+
+  @media (max-width: 768px) {
+    #toolInteractiveRoot {
+      min-height: 760px;
+    }
+  }
+
+  :global(.tool-form-grid) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+
+  :global(.tool-field label) {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 6px;
+  }
+
+  :global(.tool-field input),
+  :global(.tool-field select) {
+    width: 100%;
+    height: 38px;
+    padding: 0 12px;
+    border-radius: 9px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-page);
+    color: var(--text-primary);
+    font-size: 14px;
+  }
+
+  :global(.tool-result-grid) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  :global(.result-kpi) {
+    padding: 14px;
+    border-radius: 12px;
+    background: var(--bg-mint-soft);
+    border: 1px solid #C5E8E0;
+  }
+
+  :global(.result-kpi-amber) {
+    background: var(--notice-bg);
+    border-color: var(--notice-border);
+  }
+
+  :global(.kpi-label) {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+
+  :global(.kpi-value) {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  :global(.tool-svg-box) {
+    padding: 14px;
+    border-radius: 12px;
+    background: #F8FBFA;
+    border: 1px solid var(--border-subtle);
+  }
+
+  .tool-actions-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-subtle);
+  }
+</style>
+
+<script>
+  import {
+    calculatePlanCost,
+    calculateEffectiveQuota,
+    mbpsToMBps,
+    calculateDownloadSeconds,
+    roundTo,
+    type BillingCycle,
+  } from '../../utils/pricing';
+  import { saveCalculationResult } from '../../utils/favorites';
+
+  const ws = document.querySelector<HTMLElement>('.tool-workspace');
+  const slug = ws?.dataset.toolSlug || '';
+  const toolTitle = ws?.dataset.toolTitle || '';
+  const root = document.getElementById('toolInteractiveRoot');
+  const brandsDataEl = document.getElementById('toolBrandsData');
+  const brands: { id: string; name: string; price: number | null; quotaGb: number | null; costPerGb: number | null; cycle: string }[] =
+    brandsDataEl ? JSON.parse(brandsDataEl.textContent || '[]') : [];
+
+  let lastSummary = '';
+
+  function numVal(id: string, fallback: number): number {
+    const el = document.getElementById(id) as HTMLInputElement | null;
+    if (!el) return fallback;
+    const v = Number(el.value);
+    return Number.isFinite(v) ? v : fallback;
+  }
+
+  function strVal(id: string, fallback: string): string {
+    const el = document.getElementById(id) as HTMLSelectElement | HTMLInputElement | null;
+    return el ? el.value : fallback;
+  }
+
+  function renderPlanCost() {
+    if (!root) return;
+    root.innerHTML = `
+      <div class="tool-form-grid">
+        <div class="tool-field"><label for="pcPrice">周期付款金额 (元)</label><input id="pcPrice" type="number" value="120" min="0" step="0.1" /></div>
+        <div class="tool-field"><label for="pcCycle">付款周期</label>
+          <select id="pcCycle">
+            <option value="monthly">月付 (1个月)</option>
+            <option value="quarterly">季付 (3个月)</option>
+            <option value="semiannual">半年付 (6个月)</option>
+            <option value="annual" selected>年付 (12个月)</option>
+          </select>
+        </div>
+        <div class="tool-field"><label for="pcCompareMonthly">对比单月原价 (元/月)</label><input id="pcCompareMonthly" type="number" value="22" min="0" step="0.1" /></div>
+      </div>
+      <div id="pcOutput"></div>
+    `;
+
+    const calc = () => {
+      const price = Math.max(0, numVal('pcPrice', 120));
+      const cycle = strVal('pcCycle', 'annual');
+      const months = cycle === 'monthly' ? 1 : cycle === 'quarterly' ? 3 : cycle === 'semiannual' ? 6 : 12;
+      const monthlyAvg = roundTo(price / months, 2) ?? 0;
+      const yearlyTotal = roundTo(monthlyAvg * 12, 2) ?? 0;
+      const refMonthly = Math.max(0, numVal('pcCompareMonthly', 22));
+      const refYearly = roundTo(refMonthly * 12, 2) ?? 0;
+      const diffYearly = roundTo(refYearly - yearlyTotal, 2) ?? 0;
+      lastSummary = `实付¥${price}，折合¥${monthlyAvg}/月，年支出¥${yearlyTotal}`;
+
+      const out = document.getElementById('pcOutput');
+      if (out) {
+        out.innerHTML = `<div class="tool-result-grid">
+          <div class="result-kpi result-kpi-amber"><div class="kpi-label">首次付款</div><div class="kpi-value">¥${price}</div></div>
+          <div class="result-kpi"><div class="kpi-label">折合月均费用</div><div class="kpi-value">¥${monthlyAvg}</div></div>
+          <div class="result-kpi"><div class="kpi-label">年度等效支出</div><div class="kpi-value">¥${yearlyTotal}</div></div>
+          <div class="result-kpi"><div class="kpi-label">对比按月续费年差额</div><div class="kpi-value">${diffYearly >= 0 ? `省 ¥${diffYearly}` : `多 ¥${Math.abs(diffYearly)}`}</div></div>
+        </div>`;
+      }
+    };
+    root.querySelectorAll('input, select').forEach((el) => el.addEventListener('input', calc));
+    calc();
+  }
+
+  function renderCostPerGb() {
+    if (!root) return;
+    root.innerHTML = `
+      <div class="tool-form-grid">
+        <div class="tool-field"><label for="cgPrice">支付总金额 (元)</label><input id="cgPrice" type="number" value="22" min="0" step="0.1" /></div>
+        <div class="tool-field"><label for="cgCycle">计费类型</label>
+          <select id="cgCycle">
+            <option value="monthly" selected>月付 (按1个月)</option>
+            <option value="quarterly">季付 (每30天重置×3)</option>
+            <option value="semiannual">半年付 (每30天重置×6)</option>
+            <option value="annual">年付 (每30天重置×12)</option>
+            <option value="onetime">一次性流量包</option>
+          </select>
+        </div>
+        <div class="tool-field"><label for="cgQuota">单周期或总流量 (GB)</label><input id="cgQuota" type="number" value="150" min="1" step="1" /></div>
+        <div class="tool-field"><label for="cgMult">节点倍率</label><input id="cgMult" type="number" value="1" min="0.1" step="0.1" /></div>
+      </div>
+      <div id="cgOutput"></div>
+    `;
+    const calc = () => {
+      const price = Math.max(0, numVal('cgPrice', 22));
+      const cycle = strVal('cgCycle', 'monthly') as BillingCycle;
+      const quota = Math.max(1, numVal('cgQuota', 150));
+      const mult = Math.max(0.1, numVal('cgMult', 1));
+      const res = calculatePlanCost({
+        price,
+        billingCycle: cycle,
+        monthlyQuotaGb: cycle === 'onetime' ? null : quota,
+        totalQuotaGb: cycle === 'onetime' ? quota : null,
+        resetsMonthly: cycle !== 'onetime',
+        multiplier: mult,
+      });
+      const realCost = res.costPerGb !== null ? roundTo(res.costPerGb * mult, 3) : null;
+      lastSummary = `¥${price} / ${quota}GB，每GB ¥${res.costPerGb?.toFixed(3) ?? '—'}`;
+      const out = document.getElementById('cgOutput');
+      if (out) {
+        out.innerHTML = `<div class="tool-result-grid">
+          <div class="result-kpi result-kpi-amber"><div class="kpi-label">标称每GB成本</div><div class="kpi-value">${res.costPerGb !== null ? `¥${res.costPerGb.toFixed(3)}` : '—'}</div></div>
+          <div class="result-kpi"><div class="kpi-label">计入${mult}倍倍率后每GB</div><div class="kpi-value">${realCost !== null ? `¥${realCost.toFixed(3)}` : '—'}</div></div>
+          <div class="result-kpi"><div class="kpi-label">周期实际可用额度</div><div class="kpi-value">${res.effectiveQuotaGb ?? '—'} GB</div></div>
+        </div>
+        <p style="margin:0;font-size:13px;color:var(--text-muted);">计算口径：${res.formulaNote}</p>`;
+      }
+    };
+    root.querySelectorAll('input, select').forEach((el) => el.addEventListener('input', calc));
+    calc();
+  }
+
+  function renderMultiplier() {
+    if (!root) return;
+    root.innerHTML = `
+      <div class="tool-form-grid">
+        <div class="tool-field"><label for="mpQuota">套餐标称流量 (GB)</label><input id="mpQuota" type="number" value="120" min="1" step="1" /></div>
+        <div class="tool-field"><label for="mpMult">节点流量倍率</label><input id="mpMult" type="number" value="2" min="0.1" step="0.1" /></div>
+        <div class="tool-field"><label for="mpPrice">套餐价格 (元)</label><input id="mpPrice" type="number" value="20" min="0" step="0.1" /></div>
+      </div>
+      <div id="mpOutput"></div>
+    `;
+    const calc = () => {
+      const q = Math.max(1, numVal('mpQuota', 120));
+      const m = Math.max(0.1, numVal('mpMult', 2));
+      const p = Math.max(0, numVal('mpPrice', 20));
+      const eff = calculateEffectiveQuota(q, m) ?? 0;
+      const realPerGb = eff > 0 ? roundTo(p / eff, 3) : null;
+      lastSummary = `标称${q}GB在${m}倍倍率下实际可用${eff}GB`;
+      const out = document.getElementById('mpOutput');
+      if (out) {
+        out.innerHTML = `<div class="tool-result-grid">
+          <div class="result-kpi"><div class="kpi-label">实际可用流量</div><div class="kpi-value">${eff} GB</div></div>
+          <div class="result-kpi result-kpi-amber"><div class="kpi-label">实际每GB成本</div><div class="kpi-value">${realPerGb !== null ? `¥${realPerGb.toFixed(3)}` : '—'}</div></div>
+        </div>`;
+      }
+    };
+    root.querySelectorAll('input').forEach((el) => el.addEventListener('input', calc));
+    calc();
+  }
+
+  function renderTrafficEstimator() {
+    if (!root) return;
+    root.innerHTML = `
+      <div class="tool-form-grid">
+        <div class="tool-field"><label for="teWeb">每日网页与AI文本 (小时)</label><input id="teWeb" type="number" value="3" min="0" step="0.5" /></div>
+        <div class="tool-field"><label for="teMeet">每日视频会议 (小时)</label><input id="teMeet" type="number" value="1" min="0" step="0.5" /></div>
+        <div class="tool-field"><label for="te1080">每周1080P视频 (小时)</label><input id="te1080" type="number" value="8" min="0" step="1" /></div>
+        <div class="tool-field"><label for="te4k">每周4K流媒体 (小时)</label><input id="te4k" type="number" value="2" min="0" step="0.5" /></div>
+        <div class="tool-field"><label for="teDl">每月大文件/云盘同步 (GB)</label><input id="teDl" type="number" value="20" min="0" step="1" /></div>
+      </div>
+      <div id="teOutput"></div>
+    `;
+    const calc = () => {
+      const webMonthly = roundTo(numVal('teWeb', 3) * 0.04 * 30, 1) ?? 0;
+      const meetMonthly = roundTo(numVal('teMeet', 1) * 0.8 * 22, 1) ?? 0;
+      const hdMonthly = roundTo(numVal('te1080', 8) * 1.5 * 4.3, 1) ?? 0;
+      const uhdMonthly = roundTo(numVal('te4k', 2) * 7 * 4.3, 1) ?? 0;
+      const dlMonthly = Math.max(0, numVal('teDl', 20));
+      const total = roundTo(webMonthly + meetMonthly + hdMonthly + uhdMonthly + dlMonthly, 1) ?? 0;
+      lastSummary = `预估每月流量需求 ${total} GB`;
+      const out = document.getElementById('teOutput');
+      if (out) {
+        out.innerHTML = `<div class="tool-result-grid">
+          <div class="result-kpi result-kpi-amber"><div class="kpi-label">月度预估总需求</div><div class="kpi-value">${total} GB</div></div>
+          <div class="result-kpi"><div class="kpi-label">建议冗余档位 (×1.25)</div><div class="kpi-value">${Math.ceil(total * 1.25)} GB</div></div>
+        </div>
+        <p style="margin:0;font-size:13px;color:var(--text-muted);">分项估算：网页/AI ${webMonthly}GB + 视频会议 ${meetMonthly}GB + 1080P ${hdMonthly}GB + 4K ${uhdMonthly}GB + 下载同步 ${dlMonthly}GB。</p>`;
+      }
+    };
+    root.querySelectorAll('input').forEach((el) => el.addEventListener('input', calc));
+    calc();
+  }
+
+  function renderBandwidthConverter() {
+    if (!root) return;
+    root.innerHTML = `
+      <div class="tool-form-grid">
+        <div class="tool-field"><label for="bwVal">输入带宽数值</label><input id="bwVal" type="number" value="100" min="0" step="1" /></div>
+        <div class="tool-field"><label for="bwUnit">输入单位</label>
+          <select id="bwUnit">
+            <option value="mbps" selected>Mbps (兆比特/秒)</option>
+            <option value="gbps">Gbps (千兆比特/秒)</option>
+            <option value="MBps">MB/s (兆字节/秒)</option>
+            <option value="KBps">KB/s (千字节/秒)</option>
+          </select>
+        </div>
+      </div>
+      <div id="bwOutput"></div>
+    `;
+    const calc = () => {
+      const v = Math.max(0, numVal('bwVal', 100));
+      const unit = strVal('bwUnit', 'mbps');
+      let mbps = v;
+      if (unit === 'gbps') mbps = v * 1000;
+      if (unit === 'MBps') mbps = v * 8;
+      if (unit === 'KBps') mbps = (v * 8) / 1000;
+
+      const gbps = roundTo(mbps / 1000, 3) ?? 0;
+      const MBps = mbpsToMBps(mbps) ?? 0;
+      const KBps = roundTo(MBps * 1000, 0) ?? 0;
+      lastSummary = `${mbps} Mbps = ${MBps} MB/s`;
+      const out = document.getElementById('bwOutput');
+      if (out) {
+        out.innerHTML = `<div class="tool-result-grid">
+          <div class="result-kpi"><div class="kpi-label">Mbps</div><div class="kpi-value">${roundTo(mbps, 2)}</div></div>
+          <div class="result-kpi"><div class="kpi-label">Gbps</div><div class="kpi-value">${gbps}</div></div>
+          <div class="result-kpi result-kpi-amber"><div class="kpi-label">MB/s (实际下载)</div><div class="kpi-value">${MBps}</div></div>
+          <div class="result-kpi"><div class="kpi-label">KB/s</div><div class="kpi-value">${KBps}</div></div>
+        </div>`;
+      }
+    };
+    root.querySelectorAll('input, select').forEach((el) => el.addEventListener('input', calc));
+    calc();
+  }
+
+  function renderDownloadTime() {
+    if (!root) return;
+    root.innerHTML = `
+      <div class="tool-form-grid">
+        <div class="tool-field"><label for="dtSize">文件大小 (GB)</label><input id="dtSize" type="number" value="5" min="0.01" step="0.5" /></div>
+        <div class="tool-field"><label for="dtSpeed">可用带宽 (Mbps)</label><input id="dtSpeed" type="number" value="100" min="1" step="1" /></div>
+      </div>
+      <div id="dtOutput"></div>
+    `;
+    const calc = () => {
+      const size = Math.max(0.01, numVal('dtSize', 5));
+      const speed = Math.max(1, numVal('dtSpeed', 100));
+      const sec = calculateDownloadSeconds(size, speed) ?? 0;
+      const min = roundTo(sec / 60, 2) ?? 0;
+      const mbpsSpeed = mbpsToMBps(speed) ?? 0;
+      lastSummary = `${speed}Mbps 下载 ${size}GB 理论耗时 ${sec} 秒`;
+      const out = document.getElementById('dtOutput');
+      if (out) {
+        out.innerHTML = `<div class="tool-result-grid">
+          <div class="result-kpi result-kpi-amber"><div class="kpi-label">理论耗时 (秒)</div><div class="kpi-value">${sec} s</div></div>
+          <div class="result-kpi"><div class="kpi-label">理论耗时 (分钟)</div><div class="kpi-value">${min} min</div></div>
+          <div class="result-kpi"><div class="kpi-label">理论下载速率</div><div class="kpi-value">${mbpsSpeed} MB/s</div></div>
+        </div>`;
+      }
+    };
+    root.querySelectorAll('input').forEach((el) => el.addEventListener('input', calc));
+    calc();
+  }
+
+  function renderBrandCompareTool() {
+    if (!root) return;
+    const opts = brands.map((b) => `<option value="${b.id}">${b.name} (${b.price ? `¥${b.price}` : '—'})</option>`).join('');
+    root.innerHTML = `
+      <div class="tool-form-grid">
+        <div class="tool-field"><label for="bc1">品牌 1</label><select id="bc1">${opts}</select></div>
+        <div class="tool-field"><label for="bc2">品牌 2</label><select id="bc2">${opts}</select></div>
+        <div class="tool-field"><label for="bc3">品牌 3</label><select id="bc3">${opts}</select></div>
+      </div>
+      <div id="bcOutput"></div>
+    `;
+    (document.getElementById('bc1') as HTMLSelectElement).value = 'kuaili';
+    (document.getElementById('bc2') as HTMLSelectElement).value = 'jilianyun';
+    (document.getElementById('bc3') as HTMLSelectElement).value = 'guangnianti';
+
+    const calc = () => {
+      const ids = [strVal('bc1', 'kuaili'), strVal('bc2', 'jilianyun'), strVal('bc3', 'guangnianti')];
+      const chosen = ids.map((id) => brands.find((b) => b.id === id)).filter((x): x is NonNullable<typeof x> => Boolean(x));
+      lastSummary = `对比 ${chosen.map((c) => c.name).join(' vs ')}`;
+      const out = document.getElementById('bcOutput');
+      if (out) {
+        out.innerHTML = `<div class="table-scroll"><table class="data-table">
+          <thead><tr><th>品牌</th><th>入门价格</th><th>流量额度</th><th>每GB成本</th></tr></thead>
+          <tbody>${chosen
+            .map(
+              (c) => `<tr>
+                <td><strong>${c.name}</strong></td>
+                <td class="price-text num-tabular">${c.price !== null ? `¥${c.price}` : '—'}</td>
+                <td class="num-tabular">${c.quotaGb !== null ? `${c.quotaGb} GB` : '暂未公布'}</td>
+                <td class="num-tabular">${c.costPerGb !== null ? `¥${c.costPerGb.toFixed(3)}/GB` : '—'}</td>
+              </tr>`
+            )
+            .join('')}</tbody>
+        </table></div>`;
+      }
+    };
+    root.querySelectorAll('select').forEach((el) => el.addEventListener('change', calc));
+    calc();
+  }
+
+  function renderStabilityLog() {
+    if (!root) return;
+    const LOG_KEY = 'jcsq_stability_logs_v1';
+    let logs: { label: string; ms: number }[] = [];
+    try {
+      const raw = localStorage.getItem(LOG_KEY);
+      if (raw) logs = JSON.parse(raw);
+    } catch {}
+
+    root.innerHTML = `
+      <div class="tool-form-grid">
+        <div class="tool-field"><label for="slLabel">时段/节点备注</label><input id="slLabel" type="text" placeholder="例如：周二 21:00 香港节点" /></div>
+        <div class="tool-field"><label for="slMs">真实延迟 (ms)</label><input id="slMs" type="number" value="65" min="1" max="5000" /></div>
+        <div class="tool-field" style="display:flex;align-items:flex-end;gap:8px;">
+          <button type="button" class="btn btn-primary" id="slAddBtn">添加记录</button>
+          <button type="button" class="btn btn-outline" id="slClearBtn">清空</button>
+        </div>
+      </div>
+      <div id="slOutput"></div>
+    `;
+
+    const draw = () => {
+      const out = document.getElementById('slOutput');
+      if (!out) return;
+      if (logs.length === 0) {
+        out.innerHTML = '<p style="color:var(--text-muted);font-size:13.5px;">暂无本地延迟记录，请在上方手动输入您的真实观测延迟（数据仅保存在本地浏览器）。</p>';
+        return;
+      }
+      const vals = logs.map((l) => l.ms);
+      const sorted = [...vals].sort((a, b) => a - b);
+      const min = sorted[0];
+      const max = sorted[sorted.length - 1];
+      const avg = roundTo(vals.reduce((a, b) => a + b, 0) / vals.length, 1) ?? 0;
+      const mid = sorted.length % 2 === 1 ? sorted[(sorted.length - 1) / 2] : roundTo((sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2, 1) ?? 0;
+      lastSummary = `共${logs.length}条记录，均值${avg}ms，中位数${mid}ms`;
+
+      const w = 600;
+      const h = 140;
+      const pad = 20;
+      const span = Math.max(max - min, 1);
+      const pts = logs
+        .map((l, idx) => {
+          const x = logs.length === 1 ? w / 2 : pad + (idx / (logs.length - 1)) * (w - pad * 2);
+          const y = h - pad - ((l.ms - min) / span) * (h - pad * 2);
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        })
+        .join(' ');
+
+      out.innerHTML = `<div class="tool-result-grid">
+          <div class="result-kpi"><div class="kpi-label">均值</div><div class="kpi-value">${avg} ms</div></div>
+          <div class="result-kpi"><div class="kpi-label">中位数</div><div class="kpi-value">${mid} ms</div></div>
+          <div class="result-kpi"><div class="kpi-label">最小值</div><div class="kpi-value">${min} ms</div></div>
+          <div class="result-kpi result-kpi-amber"><div class="kpi-label">最大值</div><div class="kpi-value">${max} ms</div></div>
+        </div>
+        <div class="tool-svg-box">
+          <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;max-height:160px;">
+            <polyline fill="none" stroke="#008B83" stroke-width="2.5" points="${pts}" />
+            ${logs
+              .map((l, idx) => {
+                const x = logs.length === 1 ? w / 2 : pad + (idx / (logs.length - 1)) * (w - pad * 2);
+                const y = h - pad - ((l.ms - min) / span) * (h - pad * 2);
+                return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="#073D39" />`;
+              })
+              .join('')}
+          </svg>
+        </div>`;
+    };
+
+    document.getElementById('slAddBtn')?.addEventListener('click', () => {
+      const label = strVal('slLabel', '').trim() || `记录 #${logs.length + 1}`;
+      const ms = Math.max(1, numVal('slMs', 65));
+      logs.push({ label, ms });
+      try {
+        localStorage.setItem(LOG_KEY, JSON.stringify(logs));
+      } catch {}
+      draw();
+    });
+
+    document.getElementById('slClearBtn')?.addEventListener('click', () => {
+      logs = [];
+      try {
+        localStorage.removeItem(LOG_KEY);
+      } catch {}
+      draw();
+    });
+
+    draw();
+  }
+
+  function renderAnnualBreakeven() {
+    if (!root) return;
+    root.innerHTML = `
+      <div class="tool-form-grid">
+        <div class="tool-field"><label for="abMonthly">月付单价 (元/月)</label><input id="abMonthly" type="number" value="22" min="1" step="0.1" /></div>
+        <div class="tool-field"><label for="abAnnual">年付总价 (元/年)</label><input id="abAnnual" type="number" value="120" min="1" step="1" /></div>
+      </div>
+      <div id="abOutput"></div>
+    `;
+    const calc = () => {
+      const m = Math.max(1, numVal('abMonthly', 22));
+      const a = Math.max(1, numVal('abAnnual', 120));
+      const breakMonths = roundTo(a / m, 2) ?? 0;
+      const saveYear = roundTo(m * 12 - a, 2) ?? 0;
+      lastSummary = `年付¥${a}对比月付¥${m}，第${breakMonths}个月回本`;
+      const out = document.getElementById('abOutput');
+      if (out) {
+        out.innerHTML = `<div class="tool-result-grid">
+          <div class="result-kpi result-kpi-amber"><div class="kpi-label">盈亏平衡点</div><div class="kpi-value">${breakMonths} 个月</div></div>
+          <div class="result-kpi"><div class="kpi-label">用满12个月差额</div><div class="kpi-value">${saveYear >= 0 ? `省 ¥${saveYear}` : `贵 ¥${Math.abs(saveYear)}`}</div></div>
+        </div>`;
+      }
+    };
+    root.querySelectorAll('input').forEach((el) => el.addEventListener('input', calc));
+    calc();
+  }
+
+  function renderOnetimeCost() {
+    if (!root) return;
+    root.innerHTML = `
+      <div class="tool-form-grid">
+        <div class="tool-field"><label for="otPrice">一次性支付金额 (元)</label><input id="otPrice" type="number" value="99" min="1" step="1" /></div>
+        <div class="tool-field"><label for="otQuota">总流量 (GB)</label><input id="otQuota" type="number" value="100" min="1" step="1" /></div>
+        <div class="tool-field"><label for="otUse">个人月均消耗 (GB/月)</label><input id="otUse" type="number" value="15" min="1" step="1" /></div>
+      </div>
+      <div id="otOutput"></div>
+    `;
+    const calc = () => {
+      const p = Math.max(1, numVal('otPrice', 99));
+      const q = Math.max(1, numVal('otQuota', 100));
+      const u = Math.max(1, numVal('otUse', 15));
+      const months = roundTo(q / u, 1) ?? 0;
+      const monthlyCost = months > 0 ? roundTo(p / months, 2) ?? 0 : 0;
+      const perGb = roundTo(p / q, 3) ?? 0;
+      lastSummary = `¥${p} / ${q}GB，月均${u}GB可用${months}个月`;
+      const out = document.getElementById('otOutput');
+      if (out) {
+        out.innerHTML = `<div class="tool-result-grid">
+          <div class="result-kpi"><div class="kpi-label">预计可用周期</div><div class="kpi-value">${months} 个月</div></div>
+          <div class="result-kpi result-kpi-amber"><div class="kpi-label">折合月均花费</div><div class="kpi-value">¥${monthlyCost}</div></div>
+          <div class="result-kpi"><div class="kpi-label">每GB单价</div><div class="kpi-value">¥${perGb.toFixed(3)}</div></div>
+        </div>`;
+      }
+    };
+    root.querySelectorAll('input').forEach((el) => el.addEventListener('input', calc));
+    calc();
+  }
+
+  function renderCouponCalc() {
+    if (!root) return;
+    root.innerHTML = `
+      <div class="tool-form-grid">
+        <div class="tool-field"><label for="ccPrice">套餐原价 (元/期)</label><input id="ccPrice" type="number" value="22" min="1" step="0.1" /></div>
+        <div class="tool-field"><label for="ccType">优惠类型</label>
+          <select id="ccType">
+            <option value="rate" selected>比例折扣 (如8折填0.8)</option>
+            <option value="fixed">固定金额立减 (元)</option>
+          </select>
+        </div>
+        <div class="tool-field"><label for="ccVal">折扣率或立减额</label><input id="ccVal" type="number" value="0.8" min="0" step="0.05" /></div>
+        <div class="tool-field"><label for="ccScope">适用范围</label>
+          <select id="ccScope">
+            <option value="first" selected>仅首购适用</option>
+            <option value="all">续费同享</option>
+          </select>
+        </div>
+      </div>
+      <div id="ccOutput"></div>
+    `;
+    const calc = () => {
+      const price = Math.max(0, numVal('ccPrice', 22));
+      const type = strVal('ccType', 'rate');
+      const val = Math.max(0, numVal('ccVal', 0.8));
+      const scope = strVal('ccScope', 'first');
+      const discounted = type === 'rate' ? roundTo(price * Math.min(val, 1), 2) ?? 0 : Math.max(0, roundTo(price - val, 2) ?? 0);
+      const yearTotal = scope === 'all' ? roundTo(discounted * 12, 2) ?? 0 : roundTo(discounted + price * 11, 2) ?? 0;
+      lastSummary = `原价¥${price}，折后首期¥${discounted}，全年支出¥${yearTotal}`;
+      const out = document.getElementById('ccOutput');
+      if (out) {
+        out.innerHTML = `<div class="tool-result-grid">
+          <div class="result-kpi result-kpi-amber"><div class="kpi-label">首期折后实付</div><div class="kpi-value">¥${discounted}</div></div>
+          <div class="result-kpi"><div class="kpi-label">12期综合总支出</div><div class="kpi-value">¥${yearTotal}</div></div>
+        </div>`;
+      }
+    };
+    root.querySelectorAll('input, select').forEach((el) => el.addEventListener('input', calc));
+    calc();
+  }
+
+  function renderMultiDevice() {
+    if (!root) return;
+    root.innerHTML = `
+      <div class="tool-form-grid">
+        <div class="tool-field"><label for="mdPc">电脑日均流量 (GB)</label><input id="mdPc" type="number" value="2.5" min="0" step="0.5" /></div>
+        <div class="tool-field"><label for="mdPhone">手机日均流量 (GB)</label><input id="mdPhone" type="number" value="1.2" min="0" step="0.2" /></div>
+        <div class="tool-field"><label for="mdPad">平板日均流量 (GB)</label><input id="mdPad" type="number" value="0.8" min="0" step="0.2" /></div>
+        <div class="tool-field"><label for="mdOther">路由器/其他日均 (GB)</label><input id="mdOther" type="number" value="0.5" min="0" step="0.2" /></div>
+      </div>
+      <div id="mdOutput"></div>
+    `;
+    const calc = () => {
+      const items = [
+        { name: '电脑', gb: Math.max(0, numVal('mdPc', 2.5)) * 30 },
+        { name: '手机', gb: Math.max(0, numVal('mdPhone', 1.2)) * 30 },
+        { name: '平板', gb: Math.max(0, numVal('mdPad', 0.8)) * 30 },
+        { name: '其他', gb: Math.max(0, numVal('mdOther', 0.5)) * 30 },
+      ];
+      const total = Math.max(roundTo(items.reduce((s, i) => s + i.gb, 0), 1) ?? 0, 0.1);
+      lastSummary = `多设备月度合计 ${total} GB`;
+      const out = document.getElementById('mdOutput');
+      if (out) {
+        out.innerHTML = `<div class="tool-result-grid">
+          <div class="result-kpi result-kpi-amber"><div class="kpi-label">月度总需求 (30天)</div><div class="kpi-value">${total} GB</div></div>
+        </div>
+        <div class="tool-svg-box">
+          ${items
+            .map((i) => {
+              const pct = Math.round((i.gb / total) * 100);
+              return `<div class="mini-bar-row" style="grid-template-columns:60px 1fr 90px;">
+                <span>${i.name}</span>
+                <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${pct}%;"></div></div>
+                <span class="num-tabular" style="text-align:right;">${roundTo(i.gb, 1)}GB (${pct}%)</span>
+              </div>`;
+            })
+            .join('')}
+        </div>`;
+      }
+    };
+    root.querySelectorAll('input').forEach((el) => el.addEventListener('input', calc));
+    calc();
+  }
+
+  function renderActualCost() {
+    if (!root) return;
+    root.innerHTML = `
+      <div class="tool-form-grid">
+        <div class="tool-field"><label for="acPrice">套餐支付金额 (元)</label><input id="acPrice" type="number" value="22" min="0" step="0.1" /></div>
+        <div class="tool-field"><label for="acCycle">付款周期</label>
+          <select id="acCycle">
+            <option value="monthly" selected>月付 (1个月)</option>
+            <option value="quarterly">季付 (3个月)</option>
+            <option value="semiannual">半年付 (6个月)</option>
+            <option value="annual">年付 (12个月)</option>
+            <option value="onetime">一次性流量包</option>
+          </select>
+        </div>
+        <div class="tool-field"><label for="acQuota">套餐额度 (GB)</label><input id="acQuota" type="number" value="150" min="1" step="1" /></div>
+        <div class="tool-field"><label for="acActual">实际月使用量 (GB)</label><input id="acActual" type="number" value="50" min="0" step="1" /></div>
+        <div class="tool-field"><label for="acMult">节点流量倍率</label><input id="acMult" type="number" value="1" min="0.1" step="0.1" /></div>
+      </div>
+      <div id="acOutput"></div>
+    `;
+
+    const calc = () => {
+      const price = Math.max(0, numVal('acPrice', 22));
+      const cycle = strVal('acCycle', 'monthly');
+      const quota = Math.max(1, numVal('acQuota', 150));
+      const actual = Math.max(0, numVal('acActual', 50));
+      const mult = Math.max(0.1, numVal('acMult', 1));
+
+      const months = cycle === 'monthly' ? 1 : cycle === 'quarterly' ? 3 : cycle === 'semiannual' ? 6 : cycle === 'annual' ? 12 : 1;
+      const monthlyFee = cycle === 'onetime' ? price : (roundTo(price / months, 2) ?? 0);
+      const yearlyFee = cycle === 'onetime' ? price : (roundTo(monthlyFee * 12, 2) ?? 0);
+      const nominalCostPerGb = roundTo(monthlyFee / quota, 3);
+      const consumedWithMult = roundTo(actual * mult, 2) ?? 0;
+      const actualCostPerGb = actual > 0 ? roundTo(monthlyFee / actual, 3) : null;
+      const remaining = Math.max(0, roundTo(quota - consumedWithMult, 2) ?? 0);
+      const utilPct = roundTo((consumedWithMult / quota) * 100, 2) ?? 0;
+      const clampedPct = Math.min(100, Math.max(0, utilPct));
+
+      lastSummary = `套餐¥${price} (${quota}GB)，实际使用${actual}GB，利用率${utilPct}%`;
+      const out = document.getElementById('acOutput');
+      if (!out) return;
+
+      const r = 42;
+      const circ = 2 * Math.PI * r;
+      const dashOffset = circ - (clampedPct / 100) * circ;
+      const exceedWarn = consumedWithMult > quota
+        ? `<div style="margin-bottom:14px;padding:10px 14px;border-radius:10px;background:var(--notice-bg);border:1px solid var(--notice-border);color:#8C560A;font-size:13.5px;">
+            提示：计入 ${mult} 倍倍率后，您的月度消耗（${consumedWithMult} GB）已超出当前套餐额度（${quota} GB），可能需要升级更高档位或提前重置流量。
+          </div>`
+        : '';
+
+      out.innerHTML = `${exceedWarn}<div class="tool-result-grid">
+          <div class="result-kpi"><div class="kpi-label">标称每GB成本</div><div class="kpi-value">${nominalCostPerGb !== null ? `¥${nominalCostPerGb.toFixed(3)}` : '—'}</div></div>
+          <div class="result-kpi result-kpi-amber"><div class="kpi-label">实际每GB使用成本</div><div class="kpi-value">${actualCostPerGb !== null ? `¥${actualCostPerGb.toFixed(3)}` : '—'}</div></div>
+          <div class="result-kpi"><div class="kpi-label">剩余可用流量</div><div class="kpi-value">${remaining} GB</div></div>
+          <div class="result-kpi"><div class="kpi-label">流量利用率</div><div class="kpi-value">${utilPct}%</div></div>
+          <div class="result-kpi"><div class="kpi-label">平均每月支出</div><div class="kpi-value">¥${monthlyFee}</div></div>
+          <div class="result-kpi"><div class="kpi-label">${cycle === 'onetime' ? '当前周期支付' : '预计年度支付'}</div><div class="kpi-value">¥${yearlyFee}</div></div>
+        </div>
+        <div class="tool-svg-box" style="display:flex;align-items:center;gap:24px;flex-wrap:wrap;">
+          <svg width="110" height="110" viewBox="0 0 110 110" aria-label="流量利用率环形图">
+            <circle cx="55" cy="55" r="${r}" fill="none" stroke="#DCE9E6" stroke-width="12" />
+            <circle cx="55" cy="55" r="${r}" fill="none" stroke="#008B83" stroke-width="12"
+              stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${dashOffset.toFixed(1)}"
+              stroke-linecap="round" transform="rotate(-90 55 55)" />
+            <text x="55" y="59" text-anchor="middle" font-size="15" font-weight="700" fill="#132D2A">${clampedPct}%</text>
+          </svg>
+          <div style="flex:1;min-width:220px;">
+            <div style="font-size:13px;font-weight:700;margin-bottom:8px;">标称 vs 实际每GB成本对比</div>
+            <div class="mini-bar-row" style="grid-template-columns:72px 1fr 78px;">
+              <span>标称单价</span>
+              <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${actualCostPerGb && nominalCostPerGb ? Math.min(100, Math.round((nominalCostPerGb / Math.max(actualCostPerGb, nominalCostPerGb)) * 100)) : 30}%;"></div></div>
+              <span class="num-tabular" style="text-align:right;">¥${nominalCostPerGb?.toFixed(3) ?? '—'}</span>
+            </div>
+            <div class="mini-bar-row" style="grid-template-columns:72px 1fr 78px;">
+              <span>实际单价</span>
+              <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${actualCostPerGb ? 100 : 0}%;background:var(--price-amber);"></div></div>
+              <span class="num-tabular" style="text-align:right;">${actualCostPerGb !== null ? `¥${actualCostPerGb.toFixed(3)}` : '—'}</span>
+            </div>
+          </div>
+        </div>`;
+    };
+    root.querySelectorAll('input, select').forEach((el) => el.addEventListener('input', calc));
+    calc();
+  }
+
+  switch (slug) {
+    case 'plan-cost': renderPlanCost(); break;
+    case 'cost-per-gb': renderCostPerGb(); break;
+    case 'multiplier': renderMultiplier(); break;
+    case 'traffic-estimator': renderTrafficEstimator(); break;
+    case 'bandwidth-converter': renderBandwidthConverter(); break;
+    case 'download-time': renderDownloadTime(); break;
+    case 'brand-compare': renderBrandCompareTool(); break;
+    case 'stability-log': renderStabilityLog(); break;
+    case 'annual-breakeven': renderAnnualBreakeven(); break;
+    case 'onetime-cost': renderOnetimeCost(); break;
+    case 'coupon-calc': renderCouponCalc(); break;
+    case 'multi-device': renderMultiDevice(); break;
+    case 'actual-cost': renderActualCost(); break;
+  }
+
+  document.getElementById('saveToolResultBtn')?.addEventListener('click', () => {
+    if (!lastSummary) return;
+    saveCalculationResult(toolTitle, lastSummary);
+    alert('已保存到「我的收藏」中的计算结果列表');
+  });
+</script>

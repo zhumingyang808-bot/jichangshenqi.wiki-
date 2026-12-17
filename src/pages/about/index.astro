@@ -1,0 +1,28 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../data/site';
+---
+
+<BaseLayout title={`关于机场神器 - ${SITE.name}`} description="了解机场神器 jichangshenqi.wiki 的定位、数据结构与长期维护方式。" canonicalPath="/about/">
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>关于机场神器</span></nav>
+  <article class="panel panel-body" style="max-width:860px;line-height:1.8;">
+    <h1 style="margin:0 0 12px;font-size:28px;">关于机场神器</h1>
+    <p>机场神器（jichangshenqi.wiki）是一个面向中文用户的机场查询、套餐成本比较与网络知识工具工作台，核心口号为「查机场、比套餐、选客户端」。</p>
+    <h2>网站提供什么</h2>
+    <ul>
+      <li><strong>30 家机场品牌数据库</strong>：集中整理公开套餐、计费周期、优惠码、邀请参数与购买条件。</li>
+      <li><strong>12 款在线计算与记录工具</strong>：支持套餐费用换算、每GB成本计算、流量倍率、带宽换算、下载耗时、多品牌对比及本地延迟记录。</li>
+      <li><strong>72 篇原创指南与百科</strong>：覆盖选购方法、客户端兼容、网络原理、故障排查、AI与影音流量预算及长期风险控制。</li>
+    </ul>
+    <h2>联系与反馈</h2>
+    <p>如发现套餐价格变动、链接失效或资料勘误，请通过邮箱 {SITE.contactEmail} 或<a href="/corrections/">信息纠错页</a>联系我们。</p>
+
+    <h2 id="faq">常见问题</h2>
+    <h3>1. 首页排行榜的顺序是怎么确定的？</h3>
+    <p>首页默认按编辑推荐顺序展示，前六名固定为快狸、极连云、光年梯、大佬云、光速云、暮光加速；您可以通过上方的付款周期、预算滑杆、流量需求与线路类型筛选器即时筛选。</p>
+    <h3>2. 为什么部分品牌没有显示每GB成本？</h3>
+    <p>当品牌暂未公布具体流量额度时，本站统一标注为「暂未公布」，不以 0 参与计算或渲染虚假进度条。</p>
+    <h3>3. 收藏、对比记录与网络延迟日志会上传吗？</h3>
+    <p>不会。所有个人数据均保存在您当前浏览器的 LocalStorage 中，可随时在「我的收藏」或「最近浏览」页面一键清除。</p>
+  </article>
+</BaseLayout>

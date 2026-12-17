@@ -1,0 +1,482 @@
+---
+import Icon from '../common/Icon.astro';
+import { BRANDS } from '../../data/brands';
+import { PLANS } from '../../data/plans';
+import { TOOLS } from '../../data/tools';
+import { getCollection } from 'astro:content';
+import type { SearchIndexItem } from '../../utils/search';
+
+const allArticles = await getCollection('articles');
+const allDictTerms = await getCollection('dictionary');
+const brandMap = new Map(BRANDS.map((b) => [b.id, b]));
+const cycleNames: Record<string, string> = {
+  monthly: '月付',
+  annual: '年付',
+  onetime: '一次性',
+  custom: '定制',
+};
+
+const searchItemsData: SearchIndexItem[] = [
+  ...BRANDS.map((b) => {
+    const entry = PLANS.find((p) => p.brandId === b.id && p.billingCycle === 'monthly' && p.isEntry)
+      ?? PLANS.find((p) => p.brandId === b.id);
+    const quota = entry ? (entry.monthlyQuotaGb ?? entry.totalQuotaGb) : null;
+    const priceText = entry ? `¥${entry.price}` : '—';
+    const quotaText = quota ? `${quota} GB` : '暂未公布';
+    return {
+      group: '品牌' as const,
+      title: b.name,
+      subtitle: `${priceText} · ${quotaText}${b.couponCode ? ` · 码 ${b.couponCode}` : ''}`,
+      href: `/brands/${b.slug}/`,
+      keywords: `${b.slug} ${b.couponCode ?? ''} ${b.lineType} ${b.protocols.join(' ')} ${b.summary}`,
+    };
+  }),
+  ...PLANS.map((p) => {
+    const brand = brandMap.get(p.brandId);
+    const quota = p.monthlyQuotaGb ?? p.totalQuotaGb;
+    const cycleLabel = cycleNames[p.billingCycle] ?? p.billingCycle;
+    return {
+      group: '套餐' as const,
+      title: `${brand?.name ?? ''} · ${p.name}`,
+      subtitle: `¥${p.price} · ${cycleLabel}${quota ? ` · ${quota} GB` : ''}`,
+      href: `/brands/${brand?.slug ?? p.brandId}/`,
+      keywords: `${brand?.name ?? ''} ${p.tierLabel} ${cycleLabel} ${p.price}元 ${quota ? `${quota}GB` : ''} ${p.lineType}`,
+    };
+  }),
+  ...allDictTerms.map((t) => ({
+    group: '百科词条' as const,
+    title: `${t.data.zhName}`,
+    subtitle: `${t.data.enName} · ${t.data.group}`,
+    href: `/dictionary/${t.slug}/`,
+    keywords: `${t.data.enName} ${t.data.group} ${t.data.oneLiner} ${t.data.autoLinkKeywords.join(' ')}`,
+  })),
+  ...TOOLS.map((t) => ({
+    group: '实用工具' as const,
+    title: t.title,
+    subtitle: t.category,
+    href: `/tools/${t.slug}/`,
+    keywords: `${t.shortTitle} ${t.description}`,
+  })),
+  ...allArticles.map((a) => {
+    const prefix =
+      a.data.routeType === 'review' ? '/reviews/' : a.data.routeType === 'wiki' ? '/wiki/' : '/guides/';
+    return {
+      group: (a.data.routeType === 'wiki' ? '百科词条' : '文章') as '文章' | '百科词条',
+      title: a.data.title,
+      subtitle: a.data.routeType === 'review' ? '品牌评测' : a.data.routeType === 'wiki' ? '网络百科' : '专题指南',
+      href: `${prefix}${a.slug}/`,
+      keywords: `${a.data.summary} ${a.data.category}`,
+    };
+  }),
+];
+---
+
+<header class="topbar" role="banner">
+  <div class="topbar-left">
+    <button
+      type="button"
+      class="topbar-icon-btn"
+      id="sidebarToggleBtn"
+      aria-label="切换左侧导航"
+      title="展开或收起左侧导航"
+    >
+      <Icon name="menu" size={19} />
+    </button>
+
+    <div class="global-search" id="globalSearchBox">
+      <Icon name="search" size={16} class="global-search-icon" />
+      <input
+        type="search"
+        id="globalSearchInput"
+        class="global-search-input"
+        placeholder="搜索品牌、套餐、客户端或文章"
+        aria-label="全站搜索"
+        autocomplete="off"
+      />
+      <kbd class="global-search-kbd" aria-hidden="true">Ctrl+K</kbd>
+
+      <div class="search-dropdown" id="globalSearchDropdown" hidden role="listbox" aria-label="搜索建议">
+        <div id="globalSearchResults"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="topbar-right">
+    <a href="/favorites/" class="topbar-action" title="我的收藏">
+      <Icon name="bookmark" size={16} />
+      <span class="topbar-action-text">我的收藏</span>
+    </a>
+    <a href="/compare/" class="topbar-action topbar-compare-pill" title="查看对比列表">
+      <Icon name="columns" size={16} />
+      <span class="topbar-action-text">对比列表</span>
+      <span class="topbar-count num-tabular" id="topbarCompareCount">0/4</span>
+    </a>
+    <a href="/history/" class="topbar-action topbar-history-link" title="最近浏览">
+      <Icon name="clock" size={16} />
+      <span class="topbar-action-text">最近浏览</span>
+    </a>
+  </div>
+</header>
+
+<script id="globalSearchData" type="application/json" set:html={JSON.stringify(searchItemsData)}></script>
+
+<style>
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    height: var(--topbar-height);
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .topbar-icon-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radius-input);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .topbar-icon-btn:hover {
+    border-color: var(--brand-primary);
+    color: var(--brand-primary);
+    background: var(--bg-mint-soft);
+  }
+
+  .global-search {
+    position: relative;
+    flex: 1;
+    max-width: 480px;
+  }
+
+  :global(.global-search-icon) {
+    position: absolute;
+    left: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    pointer-events: none;
+    z-index: 2;
+    margin: 0;
+  }
+
+  .global-search-input {
+    width: 100%;
+    height: 40px;
+    padding: 0 72px 0 38px;
+    border-radius: var(--radius-input);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-page);
+    color: var(--text-primary);
+    font-size: 14px;
+    line-height: 40px;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .global-search-input:focus {
+    outline: none;
+    background: var(--bg-surface);
+    border-color: var(--brand-primary);
+  }
+
+  .global-search-kbd {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 11px;
+    font-family: var(--font-mono);
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-muted);
+    pointer-events: none;
+  }
+
+  .search-dropdown {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    box-shadow: var(--shadow-popover);
+    max-height: 440px;
+    overflow-y: auto;
+    padding: 8px;
+    z-index: 60;
+  }
+
+  :global(.search-group-title) {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    padding: 6px 10px 4px;
+  }
+
+  :global(.search-result-item) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    color: var(--text-primary);
+    text-decoration: none;
+    font-size: 13.5px;
+  }
+
+  :global(.search-result-item:hover),
+  :global(.search-result-item.is-selected) {
+    background: var(--bg-mint-soft);
+    color: var(--brand-hover);
+  }
+
+  :global(.search-result-sub) {
+    font-size: 12px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  :global(.search-empty) {
+    padding: 14px 12px;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .topbar-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 11px;
+    border-radius: var(--radius-input);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .topbar-action:hover {
+    border-color: var(--brand-primary);
+    color: var(--brand-primary);
+    background: var(--bg-mint-soft);
+  }
+
+  .topbar-compare-pill {
+    background: var(--bg-mint-soft);
+    border-color: #C3E7E0;
+    color: var(--brand-hover);
+  }
+
+  .topbar-count {
+    font-size: 12px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--brand-primary);
+    color: #FFFFFF;
+  }
+
+  @media (max-width: 900px) {
+    .topbar-history-link {
+      display: none;
+    }
+    .global-search-kbd {
+      display: none;
+    }
+    .global-search-input {
+      padding-right: 12px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .topbar {
+      padding: 0 12px;
+      gap: 8px;
+    }
+    .topbar-action-text {
+      display: none;
+    }
+    .topbar-action {
+      padding: 7px 9px;
+    }
+  }
+</style>
+
+<script>
+  import { getSavedCompareIds } from '../../utils/comparison';
+  import { searchItems, type SearchIndexItem } from '../../utils/search';
+
+  const SIDEBAR_COLLAPSED_KEY = 'jcsq_sidebar_collapsed_v1';
+
+  function initTopbar() {
+    const toggleBtn = document.getElementById('sidebarToggleBtn');
+    try {
+      if (localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === 'true' && window.innerWidth > 1024) {
+        document.body.classList.add('sidebar-collapsed');
+      }
+    } catch {}
+
+    toggleBtn?.addEventListener('click', () => {
+      if (window.innerWidth <= 1024) {
+        const opening = !document.body.classList.contains('mobile-nav-open');
+        document.body.classList.toggle('mobile-nav-open', opening);
+        document.body.style.overflow = opening ? 'hidden' : '';
+      } else {
+        const collapsed = document.body.classList.toggle('sidebar-collapsed');
+        try {
+          localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? 'true' : 'false');
+        } catch {}
+      }
+    });
+
+    const countEl = document.getElementById('topbarCompareCount');
+    const syncCount = () => {
+      if (countEl) countEl.textContent = `${getSavedCompareIds().length}/4`;
+    };
+    syncCount();
+    window.addEventListener('jcsq:compare-changed', syncCount);
+
+    const dataEl = document.getElementById('globalSearchData');
+    const items: SearchIndexItem[] = dataEl ? JSON.parse(dataEl.textContent || '[]') : [];
+    const input = document.getElementById('globalSearchInput') as HTMLInputElement | null;
+    const dropdown = document.getElementById('globalSearchDropdown');
+    const resultsEl = document.getElementById('globalSearchResults');
+    let selectedIndex = -1;
+
+    const closeDropdown = () => {
+      if (dropdown) dropdown.hidden = true;
+      selectedIndex = -1;
+    };
+
+    const renderResults = (query: string) => {
+      if (!dropdown || !resultsEl) return;
+      const q = query.trim();
+      if (!q) {
+        closeDropdown();
+        return;
+      }
+      const matches = searchItems(items, q, 16);
+      dropdown.hidden = false;
+      selectedIndex = -1;
+
+      if (matches.length === 0) {
+        resultsEl.innerHTML = `
+          <div class="search-empty">
+            未找到直接匹配结果，可尝试前往：
+            <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;">
+              <a class="badge" href="/brands/">品牌数据库</a>
+              <a class="badge" href="/dictionary/">网络术语词典</a>
+              <a class="badge" href="/tools/">实用工具箱</a>
+              <a class="badge" href="/search/?q=${encodeURIComponent(q)}">全文搜索</a>
+            </div>
+          </div>`;
+        return;
+      }
+
+      const seen = new Set<string>();
+      const groups = new Map<string, SearchIndexItem[]>();
+      for (const m of matches) {
+        const key = `${m.group}:${m.href}:${m.title}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const arr = groups.get(m.group) || [];
+        arr.push(m);
+        groups.set(m.group, arr);
+      }
+
+      let html = '';
+      for (const [groupName, groupItems] of groups.entries()) {
+        html += `<div class="search-group-title">${groupName}</div>`;
+        for (const item of groupItems) {
+          html += `<a class="search-result-item" href="${item.href}" role="option">
+            <span>${item.title}</span>
+            <span class="search-result-sub">${item.subtitle}</span>
+          </a>`;
+        }
+      }
+      html += `<div style="border-top:1px solid var(--border-subtle);margin-top:6px;padding:6px 10px;">
+        <a href="/search/?q=${encodeURIComponent(q)}" style="font-size:12.5px;font-weight:600;">在全站搜索页查看「${q}」的全文检索结果 →</a>
+      </div>`;
+      resultsEl.innerHTML = html;
+    };
+
+    input?.addEventListener('input', () => renderResults(input.value));
+
+    input?.addEventListener('keydown', (e) => {
+      if (!dropdown || dropdown.hidden) {
+        if (e.key === 'Enter' && input.value.trim()) {
+          window.location.href = `/search/?q=${encodeURIComponent(input.value.trim())}`;
+        }
+        return;
+      }
+      const links = Array.from(dropdown.querySelectorAll<HTMLAnchorElement>('.search-result-item'));
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        selectedIndex = Math.min(selectedIndex + 1, links.length - 1);
+        links.forEach((el, idx) => el.classList.toggle('is-selected', idx === selectedIndex));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        selectedIndex = Math.max(selectedIndex - 1, 0);
+        links.forEach((el, idx) => el.classList.toggle('is-selected', idx === selectedIndex));
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (selectedIndex >= 0 && links[selectedIndex]) {
+          window.location.href = links[selectedIndex].href;
+        } else if (input.value.trim()) {
+          window.location.href = `/search/?q=${encodeURIComponent(input.value.trim())}`;
+        }
+      } else if (e.key === 'Escape') {
+        closeDropdown();
+        input.blur();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        input?.focus();
+        input?.select();
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      const box = document.getElementById('globalSearchBox');
+      if (box && !box.contains(e.target as Node)) {
+        closeDropdown();
+      }
+    });
+  }
+
+  initTopbar();
+</script>

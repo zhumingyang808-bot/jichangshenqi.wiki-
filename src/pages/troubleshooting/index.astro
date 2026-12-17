@@ -1,0 +1,27 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+import { SITE } from '../../data/site';
+
+const posts = await getCollection('articles', (e) => e.data.category === 'troubleshooting');
+---
+
+<BaseLayout
+  title={`网络故障排查中心 - ${SITE.name}`}
+  description="解决订阅更新失败、断网、关闭客户端无法上网、晚高峰拥堵与本地环境异常等常见网络问题。"
+  canonicalPath="/troubleshooting/"
+>
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>故障排查</span></nav>
+  <h1 style="margin:0 0 8px;font-size:28px;color:var(--text-primary);">故障排查</h1>
+  <p style="margin:0 0 20px;color:var(--text-muted);font-size:14.5px;">按症状定位本地网络、客户端设置或上游节点问题，提供可复现的排查步骤。</p>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;">
+    {posts.map((p) => (
+      <article class="panel panel-body">
+        <h2 style="margin:0 0 8px;font-size:17.5px;"><a href={`/guides/${p.slug}/`} style="color:var(--text-primary);">{p.data.title}</a></h2>
+        <p style="margin:0 0 10px;font-size:13.5px;color:var(--text-body);">{p.data.summary}</p>
+        <a href={`/guides/${p.slug}/`} class="btn btn-outline btn-sm">查看排查步骤 →</a>
+      </article>
+    ))}
+  </div>
+</BaseLayout>

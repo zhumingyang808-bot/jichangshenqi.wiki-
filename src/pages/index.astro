@@ -1,0 +1,31 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Workbench from '../components/dashboard/Workbench.astro';
+import HomeModules from '../components/dashboard/HomeModules.astro';
+import { SITE } from '../data/site';
+import { BRANDS } from '../data/brands';
+
+const homeJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: '机场推荐排行榜',
+  numberOfItems: BRANDS.length,
+  itemListElement: BRANDS.slice(0, 6).map((b, i) => ({
+    '@type': 'ListItem',
+    position: i + 1,
+    name: b.name,
+    url: `${SITE.url}/brands/${b.slug}/`,
+  })),
+};
+---
+
+<BaseLayout
+  title={SITE.title}
+  description={SITE.description}
+  canonicalPath="/"
+  ogImage="/images/og/og-home.webp"
+  jsonLd={homeJsonLd}
+>
+  <Workbench />
+  <HomeModules />
+</BaseLayout>

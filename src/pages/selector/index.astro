@@ -1,0 +1,312 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { BRANDS } from '../../data/brands';
+import { PLANS } from '../../data/plans';
+import { calculatePlanCost } from '../../utils/pricing';
+import { SITE } from '../../data/site';
+
+const brandMap = new Map(BRANDS.map((b) => [b.id, b]));
+const selectorPlans = PLANS.map((p) => {
+  const b = brandMap.get(p.brandId)!;
+  const cost = calculatePlanCost({
+    price: p.price,
+    billingCycle: p.billingCycle,
+    monthlyQuotaGb: p.monthlyQuotaGb,
+    totalQuotaGb: p.totalQuotaGb,
+    resetsMonthly: p.resetsMonthly,
+    multiplier: p.multiplier,
+  });
+  return {
+    planId: p.id,
+    planName: p.name,
+    brandId: b.id,
+    brandSlug: b.slug,
+    brandName: b.name,
+    iconPath: b.iconPath,
+    registerUrl: b.registerUrl,
+    billingCycle: p.billingCycle,
+    price: p.price,
+    monthlyEquivalent: cost.monthlyEquivalent,
+    quotaGb: p.monthlyQuotaGb ?? p.totalQuotaGb,
+    costPerGb: cost.costPerGb,
+    lineType: p.lineType !== '未公布' ? p.lineType : b.lineType,
+    deviceLimit: p.deviceLimit ?? b.deviceLimit,
+    multiplier: p.multiplier,
+    couponCode: b.couponCode,
+  };
+});
+---
+
+<BaseLayout
+  title={`套餐选择助手 - ${SITE.name}`}
+  description="按每月预算、预计流量、常用设备数、付款方式与主要关注条件，从真实套餐数据中筛选匹配方案。"
+  canonicalPath="/selector/"
+>
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>套餐选择助手</span></nav>
+  <h1 style="margin:0 0 8px;font-size:28px;color:var(--text-primary);">套餐选择助手</h1>
+  <p style="margin:0 0 20px;color:var(--text-muted);font-size:14.5px;">
+    根据您的真实预算、流量需求、设备数与偏好条件即时匹配在售套餐，明确标示已确认条件与暂未公布字段。
+  </p>
+
+  <section class="panel panel-body" style="margin-bottom:20px;">
+    <div class="selector-grid">
+      <div class="sel-step">
+        <label for="selBudget">1. 每月预算（按原价）</label>
+        <select id="selBudget">
+          <option value="any">暂不限制</option>
+          <option value="under10">10元以内</option>
+          <option value="10-20">10–20元</option>
+          <option value="20-30" selected>20–30元</option>
+          <option value="30-50">30–50元</option>
+          <option value="over50">50元以上</option>
+        </select>
+      </div>
+
+      <div class="sel-step">
+        <label for="selQuota">2. 预计每月流量</label>
+        <select id="selQuota">
+          <option value="any">暂不确定</option>
+          <option value="under50">50GB以内</option>
+          <option value="50-100">50–100GB</option>
+          <option value="100-200" selected>100–200GB</option>
+          <option value="200-500">200–500GB</option>
+          <option value="over500">500GB以上</option>
+        </select>
+      </div>
+
+      <div class="sel-step">
+        <label for="selDevices">3. 常用设备数量</label>
+        <select id="selDevices">
+          <option value="1">1 台</option>
+          <option value="2" selected>2 台</option>
+          <option value="3">3 台</option>
+          <option value="4plus">4 台以上</option>
+        </select>
+      </div>
+
+      <div class="sel-step">
+        <label for="selCycle">4. 付款方式</label>
+        <select id="selCycle">
+          <option value="any">暂不限制</option>
+          <option value="monthly" selected>月付</option>
+          <option value="annual">年付</option>
+          <option value="onetime">一次性</option>
+        </select>
+      </div>
+
+      <div class="sel-step">
+        <label for="selFocus">5. 主要关注条件</label>
+        <select id="selFocus">
+          <option value="cost" selected>使用费用（每GB成本优先）</option>
+          <option value="quota">流量额度（大容量优先）</option>
+          <option value="devices">设备数量（不限设备优先）</option>
+          <option value="line">线路类型（专线优先）</option>
+          <option value="longterm">长期使用（年付折算低优先）</option>
+          <option value="backup">低频备用（一次性不重置优先）</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel panel-body">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+      <h2 style="margin:0;font-size:18px;">匹配结果（<span id="selMatchCount" class="num-tabular">0</span> 款）</h2>
+      <a href="/compare/" class="btn btn-secondary btn-sm">前往对比页 →</a>
+    </div>
+    <div id="selectorResultsRoot"></div>
+  </section>
+
+  <script id="selectorPlansPayload" type="application/json" set:html={JSON.stringify(selectorPlans)}></script>
+</BaseLayout>
+
+<style>
+  .selector-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px;
+  }
+  .sel-step label {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 6px;
+  }
+  .sel-step select {
+    width: 100%;
+    height: 38px;
+    padding: 0 10px;
+    border-radius: 9px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-page);
+    color: var(--text-primary);
+    font-size: 13.5px;
+  }
+  :global(.sel-card) {
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: #FAFDFC;
+  }
+  :global(.sel-card-top) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  :global(.sel-reasons) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 12px;
+  }
+</style>
+
+<script>
+  import { getSavedCompareIds, toggleCompareId } from '../../utils/comparison';
+
+  interface SelPlan {
+    planId: string;
+    planName: string;
+    brandId: string;
+    brandSlug: string;
+    brandName: string;
+    iconPath: string;
+    registerUrl: string;
+    billingCycle: string;
+    price: number;
+    monthlyEquivalent: number | null;
+    quotaGb: number | null;
+    costPerGb: number | null;
+    lineType: string;
+    deviceLimit: string | null;
+    multiplier: number | null;
+    couponCode: string | null;
+  }
+
+  const dataEl = document.getElementById('selectorPlansPayload');
+  const plans: SelPlan[] = dataEl ? JSON.parse(dataEl.textContent || '[]') : [];
+
+  const budgetEl = document.getElementById('selBudget') as HTMLSelectElement | null;
+  const quotaEl = document.getElementById('selQuota') as HTMLSelectElement | null;
+  const devicesEl = document.getElementById('selDevices') as HTMLSelectElement | null;
+  const cycleEl = document.getElementById('selCycle') as HTMLSelectElement | null;
+  const focusEl = document.getElementById('selFocus') as HTMLSelectElement | null;
+  const root = document.getElementById('selectorResultsRoot');
+  const countEl = document.getElementById('selMatchCount');
+
+  function runMatch() {
+    if (!root) return;
+    const bVal = budgetEl?.value || 'any';
+    const qVal = quotaEl?.value || 'any';
+    const dVal = devicesEl?.value || '2';
+    const cVal = cycleEl?.value || 'any';
+    const fVal = focusEl?.value || 'cost';
+
+    let matched = plans.filter((p) => {
+      if (cVal !== 'any' && p.billingCycle !== cVal) return false;
+      const monthlyRef = p.billingCycle === 'annual' && p.monthlyEquivalent !== null ? p.monthlyEquivalent : p.price;
+
+      if (bVal !== 'any') {
+        const checkPrice = p.billingCycle === 'onetime' ? p.price : monthlyRef;
+        if (bVal === 'under10' && !(checkPrice <= 10)) return false;
+        if (bVal === '10-20' && !(checkPrice > 10 && checkPrice <= 20)) return false;
+        if (bVal === '20-30' && !(checkPrice > 20 && checkPrice <= 30)) return false;
+        if (bVal === '30-50' && !(checkPrice > 30 && checkPrice <= 50)) return false;
+        if (bVal === 'over50' && !(checkPrice > 50)) return false;
+      }
+
+      if (qVal !== 'any') {
+        if (p.quotaGb === null) return false;
+        if (qVal === 'under50' && !(p.quotaGb <= 50)) return false;
+        if (qVal === '50-100' && !(p.quotaGb >= 50 && p.quotaGb <= 100)) return false;
+        if (qVal === '100-200' && !(p.quotaGb > 100 && p.quotaGb <= 200)) return false;
+        if (qVal === '200-500' && !(p.quotaGb > 200 && p.quotaGb <= 500)) return false;
+        if (qVal === 'over500' && !(p.quotaGb > 500)) return false;
+      }
+
+      return true;
+    });
+
+    matched.sort((a, b) => {
+      if (fVal === 'cost') return (a.costPerGb ?? 999) - (b.costPerGb ?? 999);
+      if (fVal === 'quota') return (b.quotaGb ?? -1) - (a.quotaGb ?? -1);
+      if (fVal === 'devices') return (b.deviceLimit === '不限设备' ? 1 : 0) - (a.deviceLimit === '不限设备' ? 1 : 0);
+      if (fVal === 'line') return (b.lineType !== '未公布' ? 1 : 0) - (a.lineType !== '未公布' ? 1 : 0);
+      if (fVal === 'longterm') return (b.billingCycle === 'annual' ? 1 : 0) - (a.billingCycle === 'annual' ? 1 : 0);
+      if (fVal === 'backup') return (b.billingCycle === 'onetime' ? 1 : 0) - (a.billingCycle === 'onetime' ? 1 : 0);
+      return 0;
+    });
+
+    if (countEl) countEl.textContent = String(matched.length);
+    const saved = getSavedCompareIds();
+
+    if (matched.length === 0) {
+      root.innerHTML = '<p style="color:var(--text-muted);font-size:14px;">当前组合下暂无完全匹配的方案，建议将「付款方式」或「预计每月流量」放宽为暂不限制。</p>';
+      return;
+    }
+
+    const cycleNames: Record<string, string> = { monthly: '月付', annual: '年付', onetime: '一次性', custom: '定制' };
+
+    root.innerHTML = matched
+      .map((p) => {
+        const reasons: string[] = [];
+        reasons.push(`周期：${cycleNames[p.billingCycle] ?? p.billingCycle}`);
+        if (p.quotaGb !== null) reasons.push(`额度：${p.quotaGb} GB`);
+        if (p.lineType !== '未公布') reasons.push(`线路：${p.lineType}`);
+        if (p.deviceLimit) reasons.push(`设备：${p.deviceLimit}`);
+        const unconfirmed: string[] = [];
+        if (p.quotaGb === null) unconfirmed.push('流量额度暂未公布');
+        if (!p.deviceLimit && (dVal === '3' || dVal === '4plus')) unconfirmed.push('多设备上限暂未公布');
+        if (p.lineType === '未公布') unconfirmed.push('线路类型暂未公布');
+
+        const isCompared = saved.includes(p.brandId);
+
+        return `<div class="sel-card">
+          <div class="sel-card-top">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <img src="${p.iconPath}" alt="" width="32" height="32" style="border-radius:8px;" />
+              <div>
+                <a href="/brands/${p.brandSlug}/" style="font-weight:700;font-size:16px;color:var(--text-primary);">${p.brandName}</a>
+                <span style="margin-left:8px;font-size:13.5px;color:var(--text-body);">${p.planName}</span>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <span class="price-text num-tabular">首次付款 ¥${p.price}</span>
+              ${p.monthlyEquivalent !== null ? `<span class="num-tabular" style="font-size:12.5px;color:var(--text-muted);">月均 ¥${p.monthlyEquivalent}</span>` : ''}
+              <span class="teal-text num-tabular">${p.costPerGb !== null ? `¥${p.costPerGb.toFixed(3)}/GB` : '单价—'}</span>
+            </div>
+          </div>
+          <div class="sel-reasons">
+            ${reasons.map((r) => `<span class="badge">${r}</span>`).join('')}
+            ${unconfirmed.map((u) => `<span class="badge badge-amber">待核对：${u}</span>`).join('')}
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" data-sel-cmp="${p.brandId}">${isCompared ? '已加入对比 ✓' : '加入对比'}</button>
+            <a href="/brands/${p.brandSlug}/" class="btn btn-outline btn-sm">品牌档案</a>
+            <a href="${p.registerUrl}" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-primary btn-sm">前往官网</a>
+          </div>
+        </div>`;
+      })
+      .join('');
+  }
+
+  [budgetEl, quotaEl, devicesEl, cycleEl, focusEl].forEach((el) => el?.addEventListener('change', runMatch));
+
+  root?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-sel-cmp]');
+    if (!btn) return;
+    const id = btn.dataset.selCmp;
+    if (!id) return;
+    const res = toggleCompareId(id);
+    if (res.limitReached) alert('最多同时对比 4 家品牌。');
+    runMatch();
+  });
+
+  runMatch();
+</script>

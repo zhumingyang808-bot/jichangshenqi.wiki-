@@ -1,0 +1,383 @@
+---
+import { SIDEBAR_GROUPS, SIDEBAR_FOOTER_LINKS } from '../../data/navigation';
+import Icon from '../common/Icon.astro';
+
+interface Props {
+  currentPath: string;
+}
+
+const { currentPath } = Astro.props;
+
+function isActive(href: string, current: string): boolean {
+  if (href === '/') return current === '/';
+  return current === href || current.startsWith(href);
+}
+---
+
+<div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
+
+<aside class="sidebar" id="appSidebar" aria-label="主导航栏">
+  <div class="sidebar-brand">
+    <a href="/" class="sidebar-logo-link" title="机场神器首页">
+      <img src="/icons/logo-mark.svg" alt="机场神器标志" width="34" height="34" class="sidebar-logo-mark" />
+      <span class="sidebar-brand-name">机场神器</span>
+    </a>
+    <button
+      type="button"
+      class="sidebar-close-mobile"
+      id="sidebarMobileClose"
+      aria-label="关闭导航菜单"
+    >
+      <Icon name="x" size={18} />
+    </button>
+  </div>
+
+  <nav class="sidebar-scroll" aria-label="功能分组">
+    {SIDEBAR_GROUPS.map((group) => (
+      <div class="nav-group" data-group-id={group.id}>
+        <button
+          type="button"
+          class="nav-group-toggle"
+          aria-expanded="true"
+          data-group-toggle={group.id}
+        >
+          <span class="nav-group-title">{group.title}</span>
+          <Icon name="chevron-down" size={14} class="nav-group-chevron" />
+        </button>
+        <ul class="nav-list" data-group-list={group.id}>
+          {group.items.map((item) => {
+            const active = isActive(item.href, currentPath);
+            return (
+              <li>
+                <a
+                  href={item.href}
+                  class={`nav-link ${active ? 'is-active' : ''}`}
+                  aria-current={active ? 'page' : undefined}
+                  title={item.label}
+                >
+                  <span class="nav-link-icon">
+                    <Icon name={item.icon} size={17} />
+                  </span>
+                  <span class="nav-link-label">{item.label}</span>
+                  {item.badge && <span class="nav-badge">{item.badge}</span>}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    ))}
+  </nav>
+
+  <div class="sidebar-bottom">
+    {SIDEBAR_FOOTER_LINKS.map((item) => {
+      const active = isActive(item.href, currentPath);
+      return (
+        <a
+          href={item.href}
+          class={`nav-link nav-link-bottom ${active ? 'is-active' : ''}`}
+          aria-current={active ? 'page' : undefined}
+          title={item.label}
+        >
+          <span class="nav-link-icon">
+            <Icon name={item.icon} size={16} />
+          </span>
+          <span class="nav-link-label">{item.label}</span>
+        </a>
+      );
+    })}
+  </div>
+</aside>
+
+<style>
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: var(--sidebar-width);
+    background: var(--nav-bg);
+    color: var(--text-on-dark);
+    display: flex;
+    flex-direction: column;
+    z-index: 40;
+    border-right: 1px solid rgba(95, 229, 202, 0.12);
+    transition: width 0.2s ease, transform 0.22s ease;
+  }
+
+  .sidebar-brand {
+    height: var(--topbar-height);
+    background: var(--nav-bg-deep);
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    flex-shrink: 0;
+  }
+
+  .sidebar-logo-link {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    color: #FFFFFF;
+    font-weight: 700;
+    font-size: 18px;
+    letter-spacing: 0.4px;
+    text-decoration: none;
+  }
+
+  .sidebar-logo-link:hover {
+    color: var(--mint-highlight);
+  }
+
+  .sidebar-logo-mark {
+    border-radius: 9px;
+    flex-shrink: 0;
+  }
+
+  .sidebar-close-mobile {
+    display: none;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #FFFFFF;
+    border-radius: 8px;
+    width: 32px;
+    height: 32px;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .sidebar-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 10px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(95, 229, 202, 0.25) transparent;
+  }
+
+  .nav-group {
+    margin-bottom: 14px;
+  }
+
+  .nav-group-toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    background: transparent;
+    border: none;
+    color: var(--text-on-dark-muted);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    border-radius: 6px;
+  }
+
+  .nav-group-toggle:hover {
+    color: #FFFFFF;
+  }
+
+  .nav-group.is-collapsed .nav-group-chevron {
+    transform: rotate(-90deg);
+  }
+
+  .nav-group.is-collapsed .nav-list {
+    display: none;
+  }
+
+  .nav-list {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .nav-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 11px;
+    border-radius: 9px;
+    color: var(--text-on-dark);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color 0.14s ease, color 0.14s ease;
+  }
+
+  .nav-link:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #FFFFFF;
+  }
+
+  .nav-link.is-active {
+    background: var(--nav-active);
+    color: #FFFFFF;
+    font-weight: 600;
+  }
+
+  .nav-link-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--mint-highlight);
+    flex-shrink: 0;
+  }
+
+  .nav-link.is-active .nav-link-icon {
+    color: #FFFFFF;
+  }
+
+  .nav-link-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .nav-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(95, 229, 202, 0.16);
+    color: var(--mint-highlight);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .nav-link.is-active .nav-badge {
+    background: rgba(255, 255, 255, 0.22);
+    color: #FFFFFF;
+  }
+
+  .sidebar-bottom {
+    background: var(--nav-bg-deep);
+    padding: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .nav-link-bottom {
+    padding: 7px 11px;
+    font-size: 13px;
+    color: var(--text-on-dark-muted);
+  }
+
+  .sidebar-backdrop {
+    display: none;
+  }
+
+  :global(body.sidebar-collapsed) .sidebar {
+    width: var(--sidebar-collapsed-width);
+  }
+
+  :global(body.sidebar-collapsed) .sidebar-brand-name,
+  :global(body.sidebar-collapsed) .nav-group-toggle,
+  :global(body.sidebar-collapsed) .nav-link-label,
+  :global(body.sidebar-collapsed) .nav-badge {
+    display: none;
+  }
+
+  :global(body.sidebar-collapsed) .sidebar-brand {
+    justify-content: center;
+    padding: 0;
+  }
+
+  :global(body.sidebar-collapsed) .nav-link {
+    justify-content: center;
+    padding: 10px;
+  }
+
+  @media (max-width: 1024px) {
+    .sidebar {
+      transform: translateX(-100%);
+      width: 268px !important;
+    }
+
+    :global(body.mobile-nav-open) .sidebar {
+      transform: translateX(0);
+    }
+
+    :global(body.mobile-nav-open) .sidebar-backdrop {
+      display: block;
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 47, 45, 0.48);
+      z-index: 35;
+    }
+
+    .sidebar-close-mobile {
+      display: inline-flex;
+    }
+
+    :global(body.sidebar-collapsed) .sidebar-brand-name,
+    :global(body.sidebar-collapsed) .nav-group-toggle,
+    :global(body.sidebar-collapsed) .nav-link-label,
+    :global(body.sidebar-collapsed) .nav-badge {
+      display: inline-flex;
+    }
+
+    :global(body.sidebar-collapsed) .nav-link {
+      justify-content: flex-start;
+      padding: 8px 11px;
+    }
+  }
+</style>
+
+<script>
+  const SIDEBAR_GROUPS_KEY = 'jcsq_sidebar_groups_v1';
+
+  function initSidebar() {
+    const groups = document.querySelectorAll<HTMLElement>('.nav-group');
+    let saved: Record<string, boolean> = {};
+    try {
+      const raw = localStorage.getItem(SIDEBAR_GROUPS_KEY);
+      if (raw) saved = JSON.parse(raw);
+    } catch {}
+
+    groups.forEach((group) => {
+      const id = group.dataset.groupId;
+      if (!id) return;
+      const btn = group.querySelector<HTMLButtonElement>('[data-group-toggle]');
+      if (saved[id] === false) {
+        group.classList.add('is-collapsed');
+        btn?.setAttribute('aria-expanded', 'false');
+      }
+      btn?.addEventListener('click', () => {
+        const collapsed = group.classList.toggle('is-collapsed');
+        btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        saved[id] = !collapsed;
+        try {
+          localStorage.setItem(SIDEBAR_GROUPS_KEY, JSON.stringify(saved));
+        } catch {}
+      });
+    });
+
+    const closeBtn = document.getElementById('sidebarMobileClose');
+    const backdrop = document.getElementById('sidebarBackdrop');
+    const closeMobile = () => {
+      document.body.classList.remove('mobile-nav-open');
+      document.body.style.overflow = '';
+      document.getElementById('sidebarToggleBtn')?.focus();
+    };
+    closeBtn?.addEventListener('click', closeMobile);
+    backdrop?.addEventListener('click', closeMobile);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.body.classList.contains('mobile-nav-open')) {
+        closeMobile();
+      }
+    });
+  }
+
+  initSidebar();
+</script>

@@ -1,0 +1,72 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { BRANDS } from '../../data/brands';
+import { TOOLS } from '../../data/tools';
+import { getCollection } from 'astro:content';
+import { SITE } from '../../data/site';
+
+const allArticles = await getCollection('articles');
+function articleHref(e: (typeof allArticles)[number]) {
+  if (e.data.routeType === 'review') return `/reviews/${e.slug}/`;
+  if (e.data.routeType === 'wiki') return `/wiki/${e.slug}/`;
+  return `/guides/${e.slug}/`;
+}
+---
+
+<BaseLayout title={`HTML 网站地图 - ${SITE.name}`} description="机场神器全站可索引页面导航地图，包含栏目首页、30家品牌档案、12款工具与72篇文章。" canonicalPath="/sitemap/">
+  <nav class="breadcrumb"><a href="/">首页</a><span>/</span><span>HTML 网站地图</span></nav>
+  <h1 style="margin:0 0 18px;font-size:28px;color:var(--text-primary);">HTML 网站地图</h1>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
+    <section class="panel panel-body">
+      <h2 style="margin:0 0 10px;font-size:17px;">核心栏目</h2>
+      <ul style="margin:0;padding-left:18px;line-height:1.9;">
+        <li><a href="/">首页工作台</a></li>
+        <li><a href="/recommend/">机场推荐</a></li>
+        <li><a href="/ranking/">机场排行榜</a></li>
+        <li><a href="/brands/">品牌数据库</a></li>
+        <li><a href="/plans/">套餐价格库</a></li>
+        <li><a href="/compare/">多品牌对比</a></li>
+        <li><a href="/coupons/">优惠码查询</a></li>
+        <li><a href="/budget/">按预算选择</a></li>
+        <li><a href="/selector/">套餐选择助手</a></li>
+        <li><a href="/clients/">客户端指南</a></li>
+        <li><a href="/wiki/">网络百科</a></li>
+        <li><a href="/dictionary/">网络术语词典</a></li>
+        <li><a href="/stability/">网络稳定性</a></li>
+        <li><a href="/ai-streaming/">AI与影音</a></li>
+        <li><a href="/troubleshooting/">故障排查</a></li>
+        <li><a href="/risk/">长期使用风险</a></li>
+        <li><a href="/tools/">实用工具箱</a></li>
+        <li><a href="/comparisons/">品牌横向比较</a></li>
+        <li><a href="/price-history/">套餐价格变化</a></li>
+        <li><a href="/articles/">全部文章</a></li>
+        <li><a href="/updates/">资料更新</a></li>
+        <li><a href="/about/">关于机场神器</a></li>
+        <li><a href="/methodology/">评测方法</a></li>
+        <li><a href="/privacy/">隐私政策</a></li>
+        <li><a href="/terms/">使用条款</a></li>
+        <li><a href="/disclaimer/">免责声明</a></li>
+        <li><a href="/corrections/">信息纠错</a></li>
+      </ul>
+    </section>
+
+    <section class="panel panel-body">
+      <h2 style="margin:0 0 10px;font-size:17px;">30家品牌档案</h2>
+      <ul style="margin:0;padding-left:18px;line-height:1.85;columns:2;">
+        {BRANDS.map((b) => <li><a href={`/brands/${b.slug}/`}>{b.name}</a></li>)}
+      </ul>
+      <h2 style="margin:18px 0 10px;font-size:17px;">{TOOLS.length}款实用工具</h2>
+      <ul style="margin:0;padding-left:18px;line-height:1.85;">
+        {TOOLS.map((t) => <li><a href={`/tools/${t.slug}/`}>{t.title}</a></li>)}
+      </ul>
+    </section>
+
+    <section class="panel panel-body">
+      <h2 style="margin:0 0 10px;font-size:17px;">72篇原创文章与词条</h2>
+      <ul style="margin:0;padding-left:18px;line-height:1.8;font-size:13.5px;">
+        {allArticles.map((a) => <li><a href={articleHref(a)}>{a.data.title}</a></li>)}
+      </ul>
+    </section>
+  </div>
+</BaseLayout>
